@@ -424,7 +424,7 @@ public class BuildPathsTests
         {
             BuildPlatform = "android",
             RepositoryType = RepositoryTypes.Plastic,
-            RepositoryUrl = "Notanote@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn",
+            RepositoryUrl = "YourGame@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn",
             Branch = "/main/Release 3.X/Patch",
             WorkspaceRoot = TestHelpers.CreateTempDir(),
             ProjectDirectoryName = "",
@@ -434,6 +434,6 @@ public class BuildPathsTests
         };
 
         BuildPaths paths = BuildPaths.Create(config);
-        Assert.EndsWith("Notanote", paths.RepositoryRoot);
+        Assert.EndsWith("YourGame", paths.RepositoryRoot);
     }
 }

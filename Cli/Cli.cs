@@ -101,12 +101,14 @@ internal static class Cli
         string defaultFileName = options.TemplatePlatform switch
         {
             BuildPlatforms.Android => "build-android.json",
+            BuildPlatforms.Taptap => "build-taptap.json",
             BuildPlatforms.Tiktok => "build-tiktok.json",
             _ => "build-ios.json"
         };
         string template = options.TemplatePlatform switch
         {
             BuildPlatforms.Android => SampleFiles.BuildAndroidConfigJson,
+            BuildPlatforms.Taptap => SampleFiles.BuildTaptapConfigJson,
             BuildPlatforms.Tiktok => SampleFiles.BuildTiktokConfigJson,
             _ => SampleFiles.BuildIosConfigJson
         };
@@ -157,6 +159,11 @@ internal static class Cli
             if (File.Exists("build-android.json"))
             {
                 return "build-android.json";
+            }
+
+            if (File.Exists("build-taptap.json"))
+            {
+                return "build-taptap.json";
             }
 
             if (File.Exists("build-tiktok.json"))

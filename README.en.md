@@ -1,6 +1,6 @@
 # AutomationUnityBuildIOS — Unity Multi-Platform Automated Build & Release System
 
-> A production-proven toolchain for automated Unity mobile build and release. From Git sync, Unity BatchMode, Xcode/Android builds to App Store Connect / TestFlight, Google Play, and TikTok Mini-Game uploads — extended with a web build platform, desktop client, multi-node gateway scheduling, and AI Agent integration. It turns the entire release pipeline into a single, traceable, and scalable end-to-end workflow.
+> A production-proven toolchain for automated Unity mobile build and release. From Git sync, Unity BatchMode, Xcode/Android builds to App Store Connect / TestFlight, Google Play, TapTap, and TikTok Mini-Game uploads — extended with a web build platform, desktop client, multi-node gateway scheduling, and AI Agent integration. It turns the entire release pipeline into a single, traceable, and scalable end-to-end workflow.
 
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Unity](https://img.shields.io/badge/Unity-iOS%20%7C%20Android%20%7C%20TikTok-black?logo=unity&logoColor=white)](https://unity.com/)
@@ -45,7 +45,7 @@ A complete game release is never an isolated "just build it" action — it is an
 ### The Value of the Closed Loop
 
 - **One config, usable everywhere**: once the five template types (project / Unity / version / signing / certificate) are captured, a new teammate populates the fields with one click and starts a build — no more "only one person knows how to package"
-- **One build, many destinations**: the same Unity project produces iOS `.ipa` + Android `.apk/.aab` + TikTok Mini-Game packages, each heading to its own store
+- **One build, many destinations**: the same Unity project produces iOS `.ipa` + Android `.apk/.aab` + TapTap APK + TikTok Mini-Game packages, each heading to its own store
 - **One failure, fully traceable**: master logs, Unity logs, Xcode logs, and Android logs are stored in layers, and email notifications pinpoint problems immediately
 - **One entry, many forms**: CLI for developers, Web for team collaboration, DesktopApp for offline work, LinuxGateway for multi-machine scheduling — the same core logic, four ways to use it
 
@@ -59,7 +59,7 @@ AutomationUnityBuildIOS is an end-to-end automated build and release system buil
 
 It is not a simple script wrapper — it is an engineering platform covering the full pipeline from source repository to app store. At its minimum, it is a .NET 8 command-line tool that runs on a Mac: select a config, and it automatically pulls the Unity repository, executes Unity Editor build scripts, exports an iOS Xcode project or Android APK/AAB, and generates logs and artifacts. In team mode, it becomes a web build platform: project leads manage projects and configs in a web backend, builders submit tasks with a click, and everyone views the queue, logs, artifacts, and audit records through a browser. In desktop mode, it provides a native Windows desktop client with full offline capability and one-click template population. In multi-device mode, it uses LinuxGateway to unify multiple Mac/Windows build machines under a single public entry point, supporting both direct-connect and reverse-tunnel networking.
 
-It also covers TikTok Mini-Game WebGL builds with Open Platform API uploads, email notifications (success/failure, SMTP 465 implicit SSL), storage management (artifact cleanup / storage overview / bulk delete), five types of configuration templates (project / Unity / version / signing / certificate), and AI Agent participation in the build process via MCP tools.
+It also covers TapTap Android APK builds with developer platform APK uploads, TikTok Mini-Game WebGL builds with Open Platform API uploads, email notifications (success/failure, SMTP 465 implicit SSL), storage management (artifact cleanup / storage overview / bulk delete), five types of configuration templates (project / Unity / version / signing / certificate), and AI Agent participation in the build process via MCP tools.
 
 It solves a very specific but painful problem: Unity mobile releases should never require memorizing commands, digging through paths, hunting for certificates, or manually reading logs every single time.
 
@@ -68,6 +68,7 @@ It solves a very specific but painful problem: Unity mobile releases should neve
 ## Who Is It For
 
 - **Unity mobile game/app teams**: Need to reliably produce iOS `.ipa`, `.xcarchive`, Android `.apk` / `.aab`, and auto-upload to App Store Connect / TestFlight / Google Play.
+- **TapTap channel teams**: Need to build Android TapTap APKs and upload them through the TapTap developer platform API.
 - **TikTok Mini-Game teams**: Need to build WebGL and upload directly to the TikTok Open Platform.
 - **Indie developers**: Want to turn the Mac build process into a reusable config, reducing manual work before every release.
 - **QA / ops / publishing teams**: Want to trigger builds, download artifacts, and track history through a web UI or desktop client instead of remotely logging into build machines.
@@ -85,6 +86,7 @@ It solves a very specific but painful problem: Unity mobile releases should neve
 | **App Store Connect Upload** | Auto-upload to App Store Connect/TestFlight via API Key, suited for unattended pipelines | [Store Upload](docs/usage.en.md#app-store-connect--testflight-upload) |
 | **Android APK/AAB** | Supports `apk`, `aab`, `both` build formats, compatible with Android keystore and version management | [Android Build](docs/usage.en.md#android-build) |
 | **Google Play Publishing** | Uses Service Account to call Google Play Publishing API, supports track, release status, and staged rollout | [Google Play](docs/usage.en.md#google-play-upload) |
+| **TapTap APK** | Android APK build (supports Build Profile / Keystore) with optional auto-upload via TapTap developer platform API, independent `Modules/Taptap/` module | [TapTap Build](docs/usage.en.md#taptap-apk-build) |
 | **TikTok Mini-Game** | WebGL build with auto-upload via TikTok Open Platform API, independent `Modules/Tiktok/` module | [TikTok Build](docs/usage.en.md#tiktok-mini-game-build) |
 | **BuildServer Web Platform** | Login, project/config management, task queue, real-time logs, artifact download, user permissions, audit logs, email notifications, storage management | [BuildServer](docs/build-server.en.md) |
 | **DesktopApp Desktop Client** | Native Windows desktop app built on Avalonia UI 11, full-featured offline config management, build execution, artifact browsing, template management, server sync | [Desktop Client](docs/usage.en.md#desktop-client) |
@@ -257,11 +259,13 @@ AutomationUnityBuildIOS/
 │   ├── Common/                  # Platform pipeline, Unity commands, log diagnostics
 │   ├── Ios/                     # Unity iOS export, Xcode archive/export, ASC upload
 │   ├── Android/                 # Android APK/AAB, Google Play Publishing API
+│   ├── Taptap/                  # TapTap Android APK build & developer platform upload
 │   └── Tiktok/                  # TikTok Mini-Game WebGL build & Open Platform upload
 ├── Infrastructure/              # Logging, process execution, path tools, path safety, sensitive data redaction
 ├── UnityBuildScripts/
 │   ├── Ios/BuildIOS.cs          # Copy to Unity project Assets/Editor
-│   └── Android/BuildAndroid.cs  # Copy to Unity project Assets/Editor
+│   ├── Android/BuildAndroid.cs  # Copy to Unity project Assets/Editor
+│   └── Taptap/BuildTapTap.cs    # Copy to Unity project Assets/Editor
 ├── BuildServer/                 # Web build platform, queue worker, MCP, node API, email, storage
 ├── LinuxGateway/                # Multi-device gateway, reverse connection, online self-update
 ├── DesktopApp/                  # Avalonia UI 11 desktop client, templates, server sync
@@ -293,7 +297,7 @@ AutomationUnityBuildIOS/
 
 This script performs solution compilation, CLI help entry, iOS/Android dry-run, config editor open-exit, and BuildServer/LinuxGateway basic compilation verification.
 
-The test suite covers 256+ test cases, spanning CLI argument parsing, config models, path safety, Git policies, Unity command building, Google Play API, TikTok configs, BuildServer API routes, LinuxGateway node communication, reverse connection, email notifications, and all other modules.
+The test suite covers 400+ test cases, spanning CLI argument parsing, config models, path safety, Git policies, Unity command building, Google Play API, TapTap configs and upload signing, TikTok configs, BuildServer API routes, LinuxGateway node communication, reverse connection, email notifications, and all other modules.
 
 ---
 
@@ -303,6 +307,7 @@ The test suite covers 256+ test cases, spanning CLI argument parsing, config mod
 |------|------|
 | CLI iOS Automated Build | ✅ Production |
 | CLI Android APK/AAB Build | ✅ Production |
+| CLI TapTap APK Build & Upload | ✅ Usable |
 | CLI TikTok Mini-Game Build | ✅ Usable |
 | App Store Connect / TestFlight Upload | ✅ Production |
 | Google Play Upload | ✅ Production |

@@ -27,6 +27,7 @@ const state = {
   events: null,
   jobModalTimer: null,
   gatewayAgentTimer: null,
+  serverPathPicker: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -58,6 +59,7 @@ const ROLE_LABELS = {
 const PLATFORM_LABELS = {
   ios: "iOS",
   android: "Android",
+  taptap: "TapTap",
   tiktok: "TikTok",
   auto: "自动",
 };
@@ -130,9 +132,9 @@ const CONFIG_FIELD_HELP = {
   },
   configBuildPlatform: {
     title: "打包平台",
-    subtitle: "决定这份配置是打 iOS 还是 Android。",
-    body: "选 iOS 时会显示 Xcode、签名、App Store Connect 相关字段；选 Android 时会显示 APK/AAB、Keystore、Google Play 相关字段。",
-    tips: ["Mac 可以打 iOS 和 Android。", "Windows 只能打 Android，不能打 iOS。"]
+    subtitle: "决定这份配置是打 iOS、Android、TapTap 还是 TikTok 小游戏。",
+    body: "选 iOS 时会显示 Xcode、签名、App Store Connect 相关字段；选 Android 时会显示 APK/AAB、Keystore、Google Play 相关字段；选 TapTap 时会显示 Android 签名、APK 输出和 TapTap 上传字段。",
+    tips: ["Mac 可以打 iOS、Android、TapTap 和 TikTok。", "Windows 可以打 Android、TapTap 和 TikTok，不能打 iOS。"]
   },
   configPath: {
     title: "配置文件路径",
@@ -536,6 +538,7 @@ function bindEvents() {
     if (event.key === "Escape" && isFieldHelpOpen()) closeFieldHelp();
     if (event.key === "Escape" && isConfigDeleteModalOpen()) closeConfigDeleteModal();
     if (event.key === "Escape" && isJobModalOpen()) closeJobModal();
+    if (event.key === "Escape" && isServerPathModalOpen()) closeServerPathModal();
   });
   document.querySelectorAll('input[name="configMode"]').forEach((radio) => {
     radio.addEventListener("change", toggleConfigFileFields);
@@ -590,7 +593,56 @@ function bindEvents() {
   $("quickFillCert").addEventListener("change", () => applyTemplateFill("cert"));
   $("quickFillVersion").addEventListener("change", () => applyTemplateFill("version"));
   $("projectProfileForm").addEventListener("submit", saveProjectProfile);
-  $("projectProfileRepoType").addEventListener("change", syncProjectProfileRepoTypeUi);
+  $("projectProfileRepoType").addEventListener("change", () => {
+    syncProjectProfileRepoTypeUi({ adjustBranchDefaults: true });
+    resetProjectProfileBranchPicker();
+  });
+  $("projectProfileRepo").addEventListener("change", () => {
+    resetProjectProfileBranchPicker();
+    if ($("projectProfileRepo").value.trim()) loadProjectProfileBranches({ silent: true });
+  });
+  $("projectProfileBranchReloadBtn").addEventListener("click", () => loadProjectProfileBranches());
+  $("projectProfileWorkspaceBrowseBtn").addEventListener("click", () => openServerPathPicker("workspace"));
+  $("projectProfileArtifactsBrowseBtn").addEventListener("click", () => openServerPathPicker("artifacts"));
+  $("projectProfileDetectBtn").addEventListener("click", () => openServerPathPicker("scmWorkspace"));
+  $("serverPathClose").addEventListener("click", closeServerPathModal);
+  $("serverPathCancelBtn").addEventListener("click", closeServerPathModal);
+  $("serverPathModal").addEventListener("click", (event) => {
+    if (event.target === $("serverPathModal")) closeServerPathModal();
+  });
+  $("serverPathGoBtn").addEventListener("click", () => browseServerPath($("serverPathInput").value));
+  $("serverPathInput").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      browseServerPath($("serverPathInput").value);
+    }
+  });
+  $("serverPathUpBtn").addEventListener("click", () => {
+    const parentPath = state.serverPathPicker?.parentPath;
+    if (parentPath) browseServerPath(parentPath);
+  });
+  $("serverPathRoots").addEventListener("click", (event) => {
+    const target = event.target.closest("[data-path]");
+    if (target) browseServerPath(target.dataset.path);
+  });
+  $("serverPathList").addEventListener("click", (event) => {
+    const target = event.target.closest("[data-path]");
+    if (target) browseServerPath(target.dataset.path);
+  });
+  $("serverPathSelectBtn").addEventListener("click", confirmServerPathSelection);
+  $("serverPathCreateBtn").addEventListener("click", () => {
+    const currentPath = state.serverPathPicker?.currentPath;
+    if (currentPath) createServerDirectory(currentPath);
+  });
+  $("serverPathNewFolderBtn").addEventListener("click", promptNewServerFolder);
+  $("projectProfileBranch").addEventListener("input", () => {
+    syncProjectProfileBranchTitle();
+    const value = $("projectProfileBranch").value.trim();
+    const hint = $("projectProfileBranchHint");
+    if (hint && value.startsWith("lb:")) {
+      hint.textContent = `当前是标签引用 ${value}；请确认「允许分支」能匹配它（例如 * 或 lb:*）。`;
+    }
+  });
   $("projectProfileCancelBtn").addEventListener("click", resetProjectProfileForm);
   $("projectProfilesList").addEventListener("click", handleProjectProfilesListClick);
   $("certProfileForm").addEventListener("submit", saveCertProfile);
@@ -1224,6 +1276,7 @@ async function logout() {
   stopDashboardEvents();
   closeConfigDeleteModal();
   closeJobModal();
+  closeServerPathModal();
   showLogin();
 }
 
@@ -1549,6 +1602,13 @@ function collectConfigFilePayload() {
     tiktokWebglOutputDirectory: $("configTiktokWebglOutputDirectory").value || null,
     tiktokUploadEnabled: $("configTiktokUploadEnabled").checked,
     tiktokApiEndpoint: $("configTiktokApiEndpoint").value || null,
+    taptapOutputDirectory: $("configTaptapOutputDirectory").value || null,
+    taptapApkPath: $("configTaptapApkPath").value || null,
+    taptapAppId: $("configTaptapAppId").value || null,
+    taptapClientId: $("configTaptapClientId").value || null,
+    taptapServerSecret: $("configTaptapServerSecret").value || null,
+    taptapApiEndpoint: $("configTaptapApiEndpoint").value || null,
+    taptapUploadEnabled: $("configTaptapUploadEnabled").checked,
   };
 }
 
@@ -1638,6 +1698,13 @@ function setConfigFileDefaults() {
   $("configOverwriteFile").checked = false;
   $("configTiktokUploadEnabled").checked = false;
   $("configTiktokApiEndpoint").value = "https://open-api.tiktokglobalshop.com";
+  $("configTaptapOutputDirectory").value = "";
+  $("configTaptapApkPath").value = "";
+  $("configTaptapAppId").value = "";
+  $("configTaptapClientId").value = "";
+  $("configTaptapServerSecret").value = "";
+  $("configTaptapApiEndpoint").value = "https://cloud.tapapis.cn";
+  $("configTaptapUploadEnabled").checked = false;
   toggleUploadSections();
 }
 
@@ -1663,6 +1730,7 @@ function resetConfigForm() {
   $("androidSigningSection")?.classList.remove("hidden");
   $("appStoreConnectSection")?.classList.remove("hidden");
   $("googlePlaySection")?.classList.remove("hidden");
+  $("taptapUploadSection")?.classList.remove("hidden");
   $("appInfoSection")?.classList.remove("hidden");
   setConfigFileDefaults();
   toggleConfigFileFields();
@@ -1673,8 +1741,12 @@ function resetConfigForm() {
 
 function togglePlatformFields() {
   const platform = $("configBuildPlatform").value || "ios";
+  const androidLike = platform === "android" || platform === "taptap";
   $("iosConfigFields").classList.toggle("hidden", platform !== "ios");
-  $("androidConfigFields").classList.toggle("hidden", platform !== "android");
+  $("androidConfigFields").classList.toggle("hidden", !androidLike);
+  $("androidOutputFields")?.classList.toggle("hidden", platform !== "android");
+  $("googlePlaySection")?.classList.toggle("hidden", platform !== "android");
+  $("taptapConfigFields").classList.toggle("hidden", platform !== "taptap");
   $("tiktokConfigFields").classList.toggle("hidden", platform !== "tiktok");
   toggleUploadSections();
 }
@@ -1712,14 +1784,415 @@ function repositoryTypeLabel(value) {
   return String(value || "git").toLowerCase() === "plastic" ? "Plastic SCM / 团结 DevOps" : "Git";
 }
 
-function syncProjectProfileRepoTypeUi() {
+function syncProjectProfileRepoTypeUi(options = {}) {
   const select = $("projectProfileRepoType");
   if (!select) return;
   const plastic = String(select.value || "git").toLowerCase() === "plastic";
+  const repoTypeTitle = plastic
+    ? "仓库类型（SCM）：当前选择 Plastic SCM / 团结 DevOps，使用构建机本机 cm 客户端同步代码（复用本机登录态）；请先安装并登录 Unity VCS / Plastic SCM 客户端。"
+    : "仓库类型（SCM）：当前选择 Git，使用 git clone / fetch / pull 同步代码；请确保构建机能访问仓库（SSH Key 或 credential helper）。";
+  select.title = repoTypeTitle;
+  if (select.closest("label")) select.closest("label").title = repoTypeTitle;
   $("projectProfileRepoLabel").textContent = plastic ? "Plastic 仓库规格（仓库名@服务器）" : "Git 仓库";
-  $("projectProfileRepo").placeholder = plastic ? "Notanote@tj_xxx@cloud.cn" : "git@github.com:org/game.git";
+  $("projectProfileRepo").placeholder = plastic ? "YourGame@tj_xxx@cloud.cn" : "git@github.com:org/game.git";
   $("projectProfileBranchLabel").textContent = plastic ? "默认分支（Plastic 分支路径）" : "默认分支";
   $("projectProfileBranch").placeholder = plastic ? "/main/Release 3.X/Patch" : "main";
+  $("projectProfileAllowedBranches").placeholder = plastic ? "/main* 或 *" : "main,release/*";
+  const hint = $("projectProfileScmHint");
+  if (hint) {
+    hint.textContent = plastic
+      ? "Plastic SCM / 团结 DevOps：仓库规格填 仓库名@服务器（如 YourGame@tj_xxx@cloud.cn），分支填 /main/Release 3.X/Patch、cs:123 或 lb:标签；构建机需已安装并登录 cm 客户端（复用本机登录态）。"
+      : "Git：仓库填 git clone 可用地址（HTTPS/SSH），分支填普通分支名（如 main）；允许分支支持 * 通配（如 main*、release/*）。";
+  }
+
+  setProjectProfileFieldTitle(
+    "projectProfileRepo",
+    plastic
+      ? "Plastic 仓库规格：填「仓库名@服务器」，例如 YourGame@tj_xxx@cloud.cn（团结 DevOps 云端为 仓库名@组织@cloud.cn）或 repo@server:8084；使用本机 cm 客户端同步（复用本机登录态）。"
+      : "Git 仓库地址：填 git clone 可直接使用的 HTTPS/SSH 地址，例如 git@github.com:org/game.git 或 https://github.com/org/game.git。");
+  setProjectProfileFieldTitle(
+    "projectProfileBranch",
+    plastic
+      ? "默认分支：Plastic SCM 构建时 switch/update 的分支或引用，例如 /main/Release 3.X/Patch、lb:标签名、cs:123。点输入框可从仓库分支/标签列表选择，也可手动填写。"
+      : "默认分支：Git 构建时 clone/checkout 的分支名，例如 main。点输入框可从仓库分支列表选择，也可手动填写。");
+  setProjectProfileFieldTitle(
+    "projectProfileAllowedBranches",
+    plastic
+      ? "允许分支：限制可发起构建的 Plastic 分支/引用，逗号分隔，支持 * 通配（如 /main*、lb:*、*）。"
+      : "允许分支：限制可发起构建的 Git 分支，逗号分隔，支持 * 通配（如 main*、release/*）。");
+
+  if (options.adjustBranchDefaults) {
+    // 切换仓库类型时，把仍是另一类型默认值的分支字段换成当前类型的合理默认值，方便直接发起测试。
+    const branchInput = $("projectProfileBranch");
+    const allowedInput = $("projectProfileAllowedBranches");
+    if (plastic) {
+      if (!branchInput.value.trim() || branchInput.value.trim() === "main") branchInput.value = "/main";
+      if (!allowedInput.value.trim() || allowedInput.value.trim() === "main") allowedInput.value = "/main*";
+    } else {
+      if (branchInput.value.trim() === "/main") branchInput.value = "main";
+      if (allowedInput.value.trim() === "/main*") allowedInput.value = "main";
+    }
+  }
+  syncProjectProfileBranchTitle();
+}
+
+function formatProjectProfileBranchTitle(base, value) {
+  const trimmed = String(value || "").trim();
+  return trimmed ? `${base}\n当前值：${trimmed}` : base;
+}
+
+function syncProjectProfileBranchTitle() {
+  const input = $("projectProfileBranch");
+  if (!input) return;
+  input.title = formatProjectProfileBranchTitle(input.dataset.baseTitle || input.title || "默认分支", input.value);
+}
+
+function setProjectProfileFieldTitle(inputId, text) {
+  const input = $(inputId);
+  if (!input) return;
+  input.dataset.baseTitle = text;
+  input.title = inputId === "projectProfileBranch" ? formatProjectProfileBranchTitle(text, input.value) : text;
+  const label = input.closest("label");
+  if (label) label.title = text;
+}
+
+let projectProfileBranchRequestSeq = 0;
+
+function resetProjectProfileBranchPicker() {
+  const list = $("projectProfileBranchList");
+  const hint = $("projectProfileBranchHint");
+  if (list) list.innerHTML = "";
+  if (hint) hint.textContent = "";
+}
+
+async function loadProjectProfileBranches(options = {}) {
+  const list = $("projectProfileBranchList");
+  const hint = $("projectProfileBranchHint");
+  if (!list) return;
+  const repositoryUrl = $("projectProfileRepo").value.trim();
+  const repositoryType = $("projectProfileRepoType").value || "git";
+  if (!repositoryUrl) {
+    if (!options.silent && hint) hint.textContent = "请先填写仓库地址。";
+    return;
+  }
+
+  const requestSeq = ++projectProfileBranchRequestSeq;
+  if (hint) hint.textContent = "正在从仓库获取分支/标签列表...";
+  try {
+    const result = await api("/api/repositories/branches", {
+      method: "POST",
+      body: JSON.stringify({ repositoryType, repositoryUrl }),
+      timeoutMs: 60000,
+    });
+    if (requestSeq !== projectProfileBranchRequestSeq) return;
+    const branches = Array.isArray(result?.branches) ? result.branches : [];
+    const labels = Array.isArray(result?.labels) ? result.labels : [];
+    if (branches.length === 0 && labels.length === 0) {
+      list.innerHTML = "";
+      if (hint) hint.textContent = result?.error || "没有获取到分支或标签，可手动填写默认分支。";
+      return;
+    }
+
+    const optionList = [];
+    branches.forEach((branch) => optionList.push(`<option value="${escapeHtml(branch)}"></option>`));
+    labels.forEach((label) => optionList.push(`<option value="${escapeHtml("lb:" + label)}"></option>`));
+    list.innerHTML = optionList.join("");
+    if (hint) {
+      const parts = [];
+      if (branches.length) parts.push(`${branches.length} 个分支`);
+      if (labels.length) parts.push(`${labels.length} 个标签`);
+      hint.textContent = result?.error || `已获取 ${parts.join("、")}，点击默认分支输入框即可下拉选择（标签会填成 lb:标签名）。`;
+    }
+  } catch (error) {
+    if (requestSeq !== projectProfileBranchRequestSeq) return;
+    if (hint) hint.textContent = "获取分支/标签失败：" + (error.message || String(error));
+  }
+}
+
+function syncWorkspaceRootDatalist() {
+  const settings = state.settings || {};
+  const fill = (listId, values) => {
+    const list = $(listId);
+    if (!list) return;
+    const items = Array.isArray(values)
+      ? values.filter((value) => typeof value === "string" && value.trim())
+      : [];
+    list.innerHTML = items.map((value) => `<option value="${escapeHtml(value)}"></option>`).join("");
+  };
+  fill("projectProfileWorkspaceList", settings.allowedWorkspaceRoots);
+  fill("projectProfileArtifactsList", settings.allowedArtifactsRoots);
+}
+
+const SERVER_PATH_PICKER_CONFIG = {
+  workspace: {
+    browseKind: "workspace",
+    fieldId: "projectProfileWorkspace",
+    title: "选择服务器工作区目录（Workspace Root）",
+    selectionLabel: "选择当前目录",
+    subtitle: "仅可浏览服务端配置的允许目录；点击目录进入，选中后点「选择当前目录」填入表单。",
+  },
+  artifacts: {
+    browseKind: "artifacts",
+    fieldId: "projectProfileArtifacts",
+    title: "选择服务器产物目录（Artifacts Root）",
+    selectionLabel: "选择当前目录",
+    subtitle: "仅可浏览服务端配置的允许目录；点击目录进入，选中后点「选择当前目录」填入表单。",
+  },
+  scmWorkspace: {
+    browseKind: "workspace",
+    fieldId: null,
+    title: "选择服务器上的 SCM 工作区",
+    selectionLabel: "使用此工作区",
+    subtitle: "选择打包服务器上已拉取的 Git / Plastic SCM 工作区目录，选中后自动识别仓库类型、仓库地址/规格与分支。",
+  },
+};
+
+let serverPathRequestSeq = 0;
+
+function openServerPathPicker(mode) {
+  const config = SERVER_PATH_PICKER_CONFIG[mode];
+  if (!config) return;
+  const input = config.fieldId ? $(config.fieldId) : null;
+  const initialPath = mode === "scmWorkspace" ? initialScmWorkspacePath() : (input ? input.value.trim() : "");
+  state.serverPathPicker = {
+    mode,
+    kind: config.browseKind,
+    fieldId: config.fieldId,
+    currentPath: "",
+    parentPath: null,
+    allowedRoots: [],
+    exists: false,
+    loaded: false,
+    busy: false,
+  };
+  serverPathRequestSeq += 1;
+  $("serverPathTitle").textContent = config.title;
+  $("serverPathSubTitle").textContent = config.subtitle;
+  $("serverPathSelectBtn").textContent = config.selectionLabel;
+  $("serverPathInput").value = initialPath;
+  $("serverPathRoots").innerHTML = "";
+  $("serverPathMessage").textContent = "";
+  $("serverPathList").innerHTML = loadingItem("正在读取服务器目录...");
+  updateServerPathButtons();
+  $("serverPathModal").classList.remove("hidden");
+  $("serverPathModal").setAttribute("aria-hidden", "false");
+  browseServerPath(initialPath);
+}
+
+function initialScmWorkspacePath() {
+  const workspaceRoot = $("projectProfileWorkspace")?.value.trim() || "";
+  const directoryName = $("projectProfileDirName")?.value.trim() || "";
+  if (!workspaceRoot) return "";
+  if (!directoryName) return workspaceRoot;
+  const separator = workspaceRoot.includes("\\") && !workspaceRoot.includes("/") ? "\\" : "/";
+  return workspaceRoot.replace(/[\\/]+$/, "") + separator + directoryName;
+}
+
+function closeServerPathModal() {
+  if (!isServerPathModalOpen()) return;
+  serverPathRequestSeq += 1;
+  state.serverPathPicker = null;
+  $("serverPathModal").classList.add("hidden");
+  $("serverPathModal").setAttribute("aria-hidden", "true");
+}
+
+function isServerPathModalOpen() {
+  return !$("serverPathModal").classList.contains("hidden");
+}
+
+async function browseServerPath(path) {
+  const picker = state.serverPathPicker;
+  if (!picker) return;
+  const requestSeq = ++serverPathRequestSeq;
+  picker.busy = true;
+  updateServerPathButtons();
+  try {
+    const result = await api("/api/filesystem/browse", {
+      method: "POST",
+      body: JSON.stringify({ kind: picker.kind, path: path || "" }),
+    });
+    if (requestSeq !== serverPathRequestSeq || state.serverPathPicker !== picker) return;
+    picker.currentPath = result?.currentPath || "";
+    picker.parentPath = result?.parentPath || null;
+    picker.exists = Boolean(result?.exists);
+    picker.loaded = true;
+    renderServerPathPicker(result);
+  } catch (error) {
+    if (requestSeq !== serverPathRequestSeq || state.serverPathPicker !== picker) return;
+    picker.loaded = true;
+    picker.exists = false;
+    renderServerPathPicker({
+      allowedRoots: picker.allowedRoots,
+      currentPath: picker.currentPath,
+      directories: [],
+      error: error instanceof Error ? error.message : String(error || ""),
+    });
+  } finally {
+    if (state.serverPathPicker === picker) {
+      picker.busy = false;
+      updateServerPathButtons();
+    }
+  }
+}
+
+function renderServerPathPicker(result) {
+  const picker = state.serverPathPicker;
+  if (!picker) return;
+  picker.allowedRoots = Array.isArray(result?.allowedRoots) ? result.allowedRoots : [];
+  $("serverPathInput").value = picker.currentPath || "";
+
+  $("serverPathRoots").innerHTML = picker.allowedRoots.map((root) => {
+    const active = sameServerPath(root.path, picker.currentPath);
+    const suffix = root.exists === false ? "（不存在）" : "";
+    return `<button type="button" class="path-root-chip${active ? " active" : ""}" data-path="${escapeHtml(root.path)}" title="${escapeHtml(root.path)}">${escapeHtml(root.path)}${suffix}</button>`;
+  }).join("");
+
+  const messages = [];
+  if (result?.notice) messages.push(result.notice);
+  if (result?.error) messages.push(result.error);
+  if (result?.truncated) messages.push("子目录过多，仅显示前 500 个。");
+  $("serverPathMessage").textContent = messages.join(" ");
+
+  if (!picker.exists) {
+    $("serverPathList").innerHTML = `<div class="empty-state compact">${escapeHtml(result?.error || "目录不存在。")}</div>`;
+  } else {
+    const directories = Array.isArray(result?.directories) ? result.directories : [];
+    $("serverPathList").innerHTML = directories.length === 0
+      ? '<div class="empty-state compact">该目录下没有子目录。</div>'
+      : directories.map((directory) =>
+          `<button type="button" class="path-entry" data-path="${escapeHtml(directory.path)}" title="${escapeHtml(directory.path)}"><span class="path-entry-name">${escapeHtml(directory.name)}</span><small>进入</small></button>`).join("");
+  }
+
+  updateServerPathButtons();
+}
+
+function updateServerPathButtons() {
+  const picker = state.serverPathPicker;
+  const busy = Boolean(picker?.busy);
+  const loaded = Boolean(picker?.loaded);
+  const allowCreate = picker?.mode !== "scmWorkspace";
+  $("serverPathGoBtn").disabled = busy;
+  $("serverPathUpBtn").disabled = busy || !picker?.parentPath;
+  $("serverPathSelectBtn").disabled = busy || !loaded || !picker?.exists || !picker?.currentPath;
+  $("serverPathCreateBtn").disabled = busy || !picker?.currentPath;
+  $("serverPathCreateBtn").classList.toggle("hidden", !allowCreate || !picker || !loaded || Boolean(picker.exists));
+  $("serverPathNewFolderBtn").disabled = busy || !picker?.currentPath;
+  $("serverPathNewFolderBtn").classList.toggle("hidden", !allowCreate || !picker || !loaded || !picker.exists);
+}
+
+function confirmServerPathSelection() {
+  const picker = state.serverPathPicker;
+  if (!picker || !picker.loaded || !picker.exists || !picker.currentPath) return;
+  const selectedPath = picker.currentPath;
+  if (picker.mode === "scmWorkspace") {
+    closeServerPathModal();
+    detectProjectProfileWorkspace(selectedPath);
+    return;
+  }
+
+  const input = picker.fieldId ? $(picker.fieldId) : null;
+  if (input) {
+    input.value = selectedPath;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  closeServerPathModal();
+}
+
+const DEFAULT_SCM_DETECT_HINT = "选择服务器上已拉取的工作区目录，自动识别并填入 SCM 配置。";
+
+function resetProjectProfileDetectHint(text) {
+  const hint = $("projectProfileDetectHint");
+  if (!hint) return;
+  hint.textContent = text || DEFAULT_SCM_DETECT_HINT;
+}
+
+async function detectProjectProfileWorkspace(workspacePath) {
+  const hint = $("projectProfileDetectHint");
+  if (hint) hint.textContent = "正在识别 SCM 工作区信息...";
+  setButtonBusy("projectProfileDetectBtn", true, "识别中...");
+  try {
+    const detected = await api("/api/project-profiles/detect-workspace", {
+      method: "POST",
+      body: JSON.stringify({ workspacePath }),
+    });
+    applyDetectedScmWorkspace(detected, workspacePath);
+  } catch (error) {
+    if (hint) hint.textContent = `识别失败：${error instanceof Error ? error.message : String(error || "")}`;
+    showError(error);
+  } finally {
+    setButtonBusy("projectProfileDetectBtn", false);
+  }
+}
+
+function applyDetectedScmWorkspace(detected, workspacePath) {
+  const plastic = String(detected?.repositoryType || "").toLowerCase() === "plastic";
+  $("projectProfileRepoType").value = plastic ? "plastic" : "git";
+  syncProjectProfileRepoTypeUi();
+  $("projectProfileRepo").value = detected?.repositoryUrl || "";
+
+  const defaultBranch = detected?.defaultBranch || (plastic ? "/main" : "main");
+  $("projectProfileBranch").value = defaultBranch;
+  syncProjectProfileBranchTitle();
+
+  const allowedBranches = Array.isArray(detected?.allowedBranches) && detected.allowedBranches.length
+    ? detected.allowedBranches
+    : [plastic ? "/main*" : "main"];
+  $("projectProfileAllowedBranches").value = allowedBranches.join(",");
+
+  if (detected?.workspaceRoot) $("projectProfileWorkspace").value = detected.workspaceRoot;
+  if (detected?.repositoryDirectoryName) $("projectProfileDirName").value = detected.repositoryDirectoryName;
+  resetProjectProfileBranchPicker();
+
+  const warnings = Array.isArray(detected?.warnings) ? detected.warnings : [];
+  const hint = $("projectProfileDetectHint");
+  if (hint) {
+    const currentBranch = detected?.currentBranch || defaultBranch;
+    hint.textContent = `已识别工作区 ${detected?.repositoryDirectoryName || workspacePath}：${plastic ? "Plastic SCM" : "Git"} · 分支 ${currentBranch}${warnings.length ? `（${warnings.join("；")}）` : ""}。已自动填入，可继续手动修改。`;
+  }
+  showMessage("已根据 SCM 工作区自动填入仓库与分支配置。");
+  if ($("projectProfileRepo").value.trim()) {
+    loadProjectProfileBranches({ silent: true });
+  }
+}
+
+async function createServerDirectory(path) {
+  const picker = state.serverPathPicker;
+  if (!picker || !path) return;
+  const requestSeq = ++serverPathRequestSeq;
+  picker.busy = true;
+  updateServerPathButtons();
+  try {
+    await api("/api/filesystem/create-directory", {
+      method: "POST",
+      body: JSON.stringify({ kind: picker.kind, path }),
+    });
+    if (requestSeq !== serverPathRequestSeq || state.serverPathPicker !== picker) return;
+    picker.busy = false;
+    showMessage("目录已创建。");
+    await browseServerPath(path);
+  } catch (error) {
+    if (requestSeq !== serverPathRequestSeq || state.serverPathPicker !== picker) return;
+    picker.busy = false;
+    updateServerPathButtons();
+    $("serverPathMessage").textContent = `创建目录失败：${error instanceof Error ? error.message : String(error || "")}`;
+  }
+}
+
+function promptNewServerFolder() {
+  const picker = state.serverPathPicker;
+  if (!picker || !picker.exists || !picker.currentPath) return;
+  const name = window.prompt("新建子文件夹名称（只填文件夹名，不填路径）：", "");
+  if (!name || !name.trim()) return;
+  const separator = picker.currentPath.includes("\\") && !picker.currentPath.includes("/") ? "\\" : "/";
+  const prefix = picker.currentPath.endsWith("\\") || picker.currentPath.endsWith("/")
+    ? picker.currentPath
+    : picker.currentPath + separator;
+  createServerDirectory(prefix + name.trim());
+}
+
+function sameServerPath(left, right) {
+  const normalize = (value) => String(value || "").replace(/[\\/]+$/, "").toLowerCase();
+  return normalize(left) === normalize(right);
 }
 
 function safeFilePart(value) {
@@ -1915,6 +2388,13 @@ function fillConfigFormFromJson(content, config) {
   $("configTiktokWebglOutputDirectory").value = content.tiktokWebglOutputDirectory || "";
   $("configTiktokUploadEnabled").checked = Boolean(content.tiktokUploadEnabled);
   $("configTiktokApiEndpoint").value = content.tiktokApiEndpoint || "https://open-api.tiktokglobalshop.com";
+  $("configTaptapOutputDirectory").value = content.taptapOutputDirectory || "";
+  $("configTaptapApkPath").value = content.taptapApkPath || "";
+  $("configTaptapAppId").value = content.taptapAppId || "";
+  $("configTaptapClientId").value = content.taptapClientId || "";
+  $("configTaptapServerSecret").value = content.taptapServerSecret || "";
+  $("configTaptapUploadEnabled").checked = Boolean(content.taptapUploadEnabled);
+  $("configTaptapApiEndpoint").value = content.taptapApiEndpoint || "https://cloud.tapapis.cn";
   togglePlatformFields();
 }
 
@@ -3290,7 +3770,7 @@ function applyTemplateFill(type) {
     if (signing.androidKeyaliasPass) $("configAndroidKeyaliasPass").value = signing.androidKeyaliasPass;
     const platform = $("configBuildPlatform").value;
     if (platform === "ios" || platform === "tiktok") iosSigning?.classList.add("hidden");
-    if (platform === "android") androidSigning?.classList.add("hidden");
+    if (platform === "android" || platform === "taptap") androidSigning?.classList.add("hidden");
     if (platform === "all" || signing.platform === "all") {
       iosSigning?.classList.add("hidden");
       androidSigning?.classList.add("hidden");
@@ -3328,9 +3808,15 @@ function applyTemplateFill(type) {
     if (cert.tiktokGameName) $("configTiktokGameName").value = cert.tiktokGameName;
     if (cert.tiktokApiEndpoint) $("configTiktokApiEndpoint").value = cert.tiktokApiEndpoint;
     $("configTiktokUploadEnabled").checked = Boolean(cert.tiktokUploadEnabled);
+    if (cert.taptapAppId) $("configTaptapAppId").value = cert.taptapAppId;
+    if (cert.taptapClientId) $("configTaptapClientId").value = cert.taptapClientId;
+    if (cert.taptapServerSecret) $("configTaptapServerSecret").value = cert.taptapServerSecret;
+    if (cert.taptapApiEndpoint) $("configTaptapApiEndpoint").value = cert.taptapApiEndpoint;
+    $("configTaptapUploadEnabled").checked = Boolean(cert.taptapUploadEnabled);
     toggleUploadSections();
     if (cert.appStoreConnectUploadEnabled) ascSection?.classList.add("hidden");
     if (cert.googlePlayUploadEnabled) gpSection?.classList.add("hidden");
+    if (cert.taptapUploadEnabled) $("taptapUploadSection")?.classList.add("hidden");
     showMessage(`已从证书模板「${cert.name}」填充上传配置。`);
   }
 
@@ -3412,6 +3898,7 @@ function editProjectProfile(profileId) {
   syncProjectProfileRepoTypeUi();
   $("projectProfileRepo").value = profile.repositoryUrl || "";
   $("projectProfileBranch").value = profile.defaultBranch || "main";
+  syncProjectProfileBranchTitle();
   $("projectProfileAllowedBranches").value = (profile.allowedBranches || ["main"]).join(",");
   $("projectProfileDefaultPlatform").value = profile.defaultBuildPlatform || "ios";
   $("projectProfileDescription").value = profile.description || "";
@@ -3421,6 +3908,10 @@ function editProjectProfile(profileId) {
   $("projectProfileFormTitle").textContent = "编辑项目";
   $("projectProfileSaveBtn").textContent = "更新项目";
   $("projectProfileCancelBtn").classList.remove("hidden");
+  syncWorkspaceRootDatalist();
+  resetProjectProfileBranchPicker();
+  resetProjectProfileDetectHint();
+  if (profile.repositoryUrl) loadProjectProfileBranches({ silent: true });
   $("projectProfileForm").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -3430,6 +3921,7 @@ function resetProjectProfileForm() {
   $("projectProfileRepoType").value = "git";
   syncProjectProfileRepoTypeUi();
   $("projectProfileBranch").value = "main";
+  syncProjectProfileBranchTitle();
   $("projectProfileAllowedBranches").value = "main";
   $("projectProfileDefaultPlatform").value = "ios";
   $("projectProfileWorkspace").value = "~/UnityBuildWorkspace";
@@ -3437,6 +3929,9 @@ function resetProjectProfileForm() {
   $("projectProfileFormTitle").textContent = "新增项目";
   $("projectProfileSaveBtn").textContent = "保存项目";
   $("projectProfileCancelBtn").classList.add("hidden");
+  syncWorkspaceRootDatalist();
+  resetProjectProfileBranchPicker();
+  resetProjectProfileDetectHint();
 }
 
 async function deleteProjectProfile(profileId) {
@@ -3452,6 +3947,7 @@ async function deleteProjectProfile(profileId) {
 }
 
 function renderProjectProfiles() {
+  syncWorkspaceRootDatalist();
   if (state.projectProfiles.length === 0) {
     $("projectProfilesList").innerHTML = `<div class="empty-state compact">暂无项目。使用左侧表单添加。</div>`;
     return;
@@ -3697,6 +4193,7 @@ function toggleCertProfilePlatformFields() {
   const showAll = platform === "all";
   $("certProfileIosFields").classList.toggle("hidden", !showAll && platform !== "ios");
   $("certProfileAndroidFields").classList.toggle("hidden", !showAll && platform !== "android");
+  $("certProfileTaptapFields").classList.toggle("hidden", !showAll && platform !== "taptap");
   $("certProfileTiktokFields").classList.toggle("hidden", !showAll && platform !== "tiktok");
 }
 
@@ -3735,6 +4232,11 @@ async function saveCertProfile(event) {
         tiktokGameName: $("certProfileTiktokGameName").value || null,
         tiktokApiEndpoint: $("certProfileTiktokEndpoint").value || "https://open-api.tiktokglobalshop.com",
         tiktokUploadEnabled: $("certProfileTiktokUpload").checked,
+        taptapAppId: $("certProfileTaptapAppId").value || null,
+        taptapClientId: $("certProfileTaptapClientId").value || null,
+        taptapServerSecret: $("certProfileTaptapToken").value || null,
+        taptapApiEndpoint: $("certProfileTaptapEndpoint").value || "https://cloud.tapapis.cn",
+        taptapUploadEnabled: $("certProfileTaptapUpload").checked,
       }),
     });
     resetCertProfileForm();
@@ -3785,6 +4287,11 @@ function editCertProfile(profileId) {
   $("certProfileTiktokGameName").value = profile.tiktokGameName || "";
   $("certProfileTiktokEndpoint").value = profile.tiktokApiEndpoint || "https://open-api.tiktokglobalshop.com";
   $("certProfileTiktokUpload").checked = Boolean(profile.tiktokUploadEnabled);
+  $("certProfileTaptapAppId").value = profile.taptapAppId || "";
+  $("certProfileTaptapClientId").value = profile.taptapClientId || "";
+  $("certProfileTaptapToken").value = profile.taptapServerSecret || "";
+  $("certProfileTaptapEndpoint").value = profile.taptapApiEndpoint || "https://cloud.tapapis.cn";
+  $("certProfileTaptapUpload").checked = Boolean(profile.taptapUploadEnabled);
   $("certProfileFormTitle").textContent = "编辑证书模板";
   $("certProfileSaveBtn").textContent = "更新模板";
   $("certProfileCancelBtn").classList.remove("hidden");
@@ -3804,6 +4311,7 @@ function resetCertProfileForm() {
   $("certProfileGpChangesNotSentForReview").checked = false;
   $("certProfileGpUserFraction").value = "";
   $("certProfileTiktokEndpoint").value = "https://open-api.tiktokglobalshop.com";
+  $("certProfileTaptapEndpoint").value = "https://cloud.tapapis.cn";
   $("certProfileFormTitle").textContent = "新增证书模板";
   $("certProfileSaveBtn").textContent = "保存模板";
   $("certProfileCancelBtn").classList.add("hidden");
@@ -3842,6 +4350,7 @@ function renderCertProfiles() {
     <dl class="project-meta">
       <div><dt>ASC 上传</dt><dd>${c.appStoreConnectUploadEnabled ? "启用" : "-"}</dd></div>
       <div><dt>Google Play</dt><dd>${c.googlePlayUploadEnabled ? "启用" : "-"}</dd></div>
+      <div><dt>TapTap App ID</dt><dd>${escapeHtml(c.taptapAppId || "-")}</dd></div>
       <div><dt>TikTok App ID</dt><dd>${escapeHtml(c.tiktokAppId || "-")}</dd></div>
     </dl>
   </article>`).join("");

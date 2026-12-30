@@ -55,7 +55,7 @@ internal static class GitRepositoryPolicy
         {
             throw new InvalidOperationException(
                 $"Plastic SCM 仓库规格格式不正确: {repositorySpec}{Environment.NewLine}" +
-                "请填写 Unity VCS / Plastic SCM 存储库规格（仓库名@服务器），例如 Notanote@tj_xxx@cloud.cn 或 repo@server:8084。");
+                "请填写 Unity VCS / Plastic SCM 存储库规格（仓库名@服务器），例如 YourGame@tj_xxx@cloud.cn 或 repo@server:8084。");
         }
 
         if (config.AllowedRepositoryUrls.Count == 0)

@@ -1,7 +1,7 @@
 # AutomationUnityBuild — Unity 全平台自动化打包发布系统
 
 > AutomationUnityBuild 是一个基于 .net 的 Unity 游戏项目自动化打包到发布解决方案，一键式多平台构建，让游戏开发团队从繁琐的手动打包流程中解放出来。
-一套经过生产验证的 Unity 移动端自动化构建与发布工具链。从 Git 同步、Unity BatchMode、Xcode/Android 构建到 App Store Connect / TestFlight、Google Play、TikTok 小游戏上传，再到 Web 打包平台、桌面客户端、多节点网关调度和 AI Agent 接入——它把整个发布流水线串成一条可落地、可追溯、可扩展的完整链路。
+一套经过生产验证的 Unity 移动端自动化构建与发布工具链。从 Git 同步、Unity BatchMode、Xcode/Android 构建到 App Store Connect / TestFlight、Google Play、TapTap、TikTok 小游戏上传，再到 Web 打包平台、桌面客户端、多节点网关调度和 AI Agent 接入——它把整个发布流水线串成一条可落地、可追溯、可扩展的完整链路。
 
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Unity](https://img.shields.io/badge/Unity-iOS%20%7C%20Android%20%7C%20TikTok-black?logo=unity&logoColor=white)](https://unity.com/)
@@ -46,7 +46,7 @@
 ### 闭环的价值
 
 - **一套配置，处处可用**：项目/工程/版本/签名/证书五类模板沉淀后，新成员一键填充即可发起构建，不再依赖"只有某人知道怎么打包"
-- **一次构建，多端触达**：同一份 Unity 工程，产出 iOS `.ipa` + Android `.apk/.aab` + TikTok 小游戏包，统一进入各自商店
+- **一次构建，多端触达**：同一份 Unity 工程，产出 iOS `.ipa` + Android `.apk/.aab` + TapTap APK + TikTok 小游戏包，统一进入各自商店
 - **一次失败，全程可查**：总日志、Unity 日志、Xcode 日志、Android 日志分层保存，配合邮件通知第一时间定位问题
 - **一个入口，多种形态**：CLI 适合开发者、Web 适合团队协作、DesktopApp 适合离线操作、LinuxGateway 适合多机调度——同一套核心逻辑，四种使用姿势
 
@@ -60,7 +60,7 @@ AutomationUnityBuildIOS 是一套为 Unity 移动端项目打造的端到端自�
 
 它不是简单的脚本封装，而是覆盖了从代码仓库到应用商店全链路的工程化平台。最小形态下，它是一个拷到 Mac 上就能用的 .NET 8 命令行工具：选择配置，自动拉取 Unity 仓库、执行 Unity Editor 构建脚本、导出 iOS Xcode 工程或 Android APK/AAB、生成日志与产物。团队形态下，它变成网页打包平台：负责人在 Web 后台维护项目和配置，构建员点击发起任务，所有人通过浏览器查看队列、日志、产物和审计记录。桌面形态下，它提供原生 Windows 桌面客户端，所有操作离线可用，配置模板一键填充。多设备形态下，它通过 LinuxGateway 把多台 Mac/Windows 打包机统一接入一个公网入口，支持直接连接和反向穿透两种组网方式。
 
-它还覆盖了 TikTok 小游戏的 WebGL 构建与开放平台 API 上传、邮件通知（成功/失败/SMTP 465 隐式 SSL）、存储管理（产物清理/存储概览/批量删除）、五类配置模板（项目/工程/版本/签名/证书）以及 AI Agent 通过 MCP 工具参与构建流程的能力。
+它还覆盖了 TapTap Android APK 构建与开发者平台 APK 上传、TikTok 小游戏的 WebGL 构建与开放平台 API 上传、邮件通知（成功/失败/SMTP 465 隐式 SSL）、存储管理（产物清理/存储概览/批量删除）、五类配置模板（项目/工程/版本/签名/证书）以及 AI Agent 通过 MCP 工具参与构建流程的能力。
 
 它解决的是一个很具体但很疼的问题：Unity 移动端发包不应该每次都靠人记命令、翻路径、找证书、手工看日志。
 
@@ -69,6 +69,7 @@ AutomationUnityBuildIOS 是一套为 Unity 移动端项目打造的端到端自�
 ## 适合谁
 
 - **Unity 手游/应用团队**：需要稳定生成 iOS `.ipa`、`.xcarchive`、Android `.apk` / `.aab`，并自动上传到 App Store Connect / TestFlight / Google Play。
+- **TapTap 渠道团队**：需要构建 Android TapTap APK 并通过 TapTap 开发者平台 API 上传。
 - **TikTok 小游戏团队**：需要 WebGL 构建后直接上传到 TikTok 开放平台。
 - **独立开发者**：想把 Mac 打包步骤固化成一套可复用配置，减少每次发包前的手工操作。
 - **测试/运营/发行团队**：希望通过网页或桌面客户端发起构建、下载产物、追踪历史，而不是远程登录打包机。
@@ -87,6 +88,7 @@ AutomationUnityBuildIOS 是一套为 Unity 移动端项目打造的端到端自�
 | **Android APK/AAB** | 支持 `apk`、`aab`、`both` 三种构建格式，兼容 Android keystore 和版本号管理 | [Android 打包](docs/usage.md#android-打包) |
 | **Plastic SCM / 团结 DevOps 仓库** | 除 Git 外支持 Unity VCS / Plastic SCM 仓库同步（`cm` 客户端，含团结 DevOps 托管仓库），BuildServer 与 DesktopApp 可按仓库类型配置 | [使用文档](docs/usage.md) |
 | **Google Play 发布** | 使用 Service Account 调用 Google Play Publishing API，支持 track、release status 和灰度比例 | [Google Play](docs/usage.md#google-play-上传) |
+| **TapTap APK** | Android APK 构建（支持 Build Profile / Keystore），可选通过 TapTap 开发者平台 API 自动上传，独立 `Modules/Taptap/` 模块 | [TapTap 打包](docs/usage.md#taptap-apk-打包) |
 | **TikTok 小游戏** | WebGL 构建后通过 TikTok 开放平台 API 自动上传，独立 `Modules/Tiktok/` 模块 | [TikTok 打包](docs/usage.md#tiktok-小游戏打包) |
 | **BuildServer 网页平台** | 登录、项目/配置管理、任务队列、实时日志、产物下载、用户权限、审计日志、邮件通知、存储管理 | [BuildServer](docs/build-server.md) |
 | **DesktopApp 桌面客户端** | Avalonia UI 11 原生 Windows 桌面应用，全功能离线配置管理、打包执行、产物浏览、模板管理、服务器同步 | [桌面客户端](docs/usage.md#桌面客户端) |
@@ -287,11 +289,13 @@ AutomationUnityBuildIOS/
 │   ├── Common/                  # 平台 Pipeline、Unity 命令、日志诊断
 │   ├── Ios/                     # Unity 导出 iOS、Xcode archive/export、ASC 上传
 │   ├── Android/                 # Android APK/AAB、Google Play Publishing API
+│   ├── Taptap/                  # TapTap Android APK 构建与开发者平台 APK 上传
 │   └── Tiktok/                  # TikTok 小游戏 WebGL 构建与开放平台上传
 ├── Infrastructure/              # 日志、进程执行、路径工具、路径安全、敏感信息脱敏
 ├── UnityBuildScripts/
 │   ├── Ios/BuildIOS.cs          # 复制到 Unity 项目的 Assets/Editor
-│   └── Android/BuildAndroid.cs  # 复制到 Unity 项目的 Assets/Editor
+│   ├── Android/BuildAndroid.cs  # 复制到 Unity 项目的 Assets/Editor
+│   └── Taptap/BuildTapTap.cs    # 复制到 Unity 项目的 Assets/Editor
 ├── BuildServer/                 # Web 打包平台、队列 Worker、MCP、节点接口、邮件通知、存储管理
 ├── LinuxGateway/                # 多设备统一入口、反向连接通道、在线自更新
 ├── DesktopApp/                  # Avalonia UI 11 桌面客户端、模板管理、服务器同步
@@ -323,7 +327,7 @@ AutomationUnityBuildIOS/
 
 这个脚本会执行解决方案编译、CLI 帮助入口、iOS/Android dry-run、配置编辑器打开退出，以及 BuildServer/LinuxGateway 基础编译验证。
 
-测试套件覆盖 323+ 个用例，涵盖 CLI 参数解析、配置模型、路径安全、Git 策略、Unity 命令构建、Google Play API、BuildServer API 路由、LinuxGateway 节点通信、反向连接、TikTok 配置等全部模块。
+测试套件覆盖 400+ 个用例，涵盖 CLI 参数解析、配置模型、路径安全、Git 策略、Unity 命令构建、Google Play API、BuildServer API 路由、LinuxGateway 节点通信、反向连接、TapTap 配置与上传签名、TikTok 配置等全部模块。
 
 ---
 
@@ -333,6 +337,7 @@ AutomationUnityBuildIOS/
 |------|------|
 | CLI iOS 自动打包 | ✅ 生产级 |
 | CLI Android APK/AAB 打包 | ✅ 生产级 |
+| CLI TapTap APK 打包与上传 | ✅ 可用 |
 | CLI TikTok 小游戏打包 | ✅ 可用 |
 | App Store Connect / TestFlight 上传 | ✅ 生产级 |
 | Google Play 上传 | ✅ 生产级 |

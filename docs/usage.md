@@ -1,6 +1,6 @@
 # 使用说明
 
-这份文档覆盖 AutomationUnityBuildIOS 的完整使用路径：本地 CLI、iOS 打包、Android 打包、TikTok 小游戏打包、商店上传、DesktopApp 桌面客户端、BuildServer 网页平台、邮件通知、存储管理、模板管理、MCP/Agent 入口，以及 LinuxGateway 多节点调度。
+这份文档覆盖 AutomationUnityBuildIOS 的完整使用路径：本地 CLI、iOS 打包、Android 打包、TapTap APK 打包、TikTok 小游戏打包、商店上传、DesktopApp 桌面客户端、BuildServer 网页平台、邮件通知、存储管理、模板管理、MCP/Agent 入口，以及 LinuxGateway 多节点调度。
 
 如果你第一次使用，建议先按这个顺序走：
 
@@ -20,6 +20,7 @@
 | 自己在 Mac 上发 iOS 包 | CLI | 最少组件，直接运行 `./AutomationUnityBuildIOS 06` |
 | iOS + Android 都要自动化 | CLI 或 BuildServer | CLI 适合单人，BuildServer 适合团队 |
 | TikTok 小游戏 WebGL 构建上传 | CLI | 使用 `12` 快捷指令生成 TikTok 配置，支持 WebGL 构建后 API 上传 |
+| TapTap Android APK 构建上传 | CLI | 使用 `14` 快捷指令生成 TapTap 配置，支持 Android APK 构建后通过 TapTap 上传 API 直传 |
 | Windows 上离线管理配置和打包 | DesktopApp | 原生桌面客户端，全功能配置编辑、打包执行、产物浏览 |
 | 测试/运营需要点按钮打包 | BuildServer | 浏览器登录、提交任务、看日志、下载产物 |
 | 多台 Mac/Windows 打包机 | LinuxGateway + BuildServer | LinuxGateway 只做统一入口，真正构建仍在各节点 BuildServer |
@@ -135,6 +136,26 @@ BuildAutomation.AndroidBuilder.Build
 ```
 
 更新 AutomationUnityBuildIOS 后，如果这两个脚本有变化，也要同步更新到 Unity 游戏仓库中。
+
+TapTap（Android APK）：
+
+```text
+UnityBuildScripts/Taptap/BuildTapTap.cs
+```
+
+复制到 Unity 项目：
+
+```text
+Assets/Editor/BuildTapTap.cs
+```
+
+它提供的方法是：
+
+```text
+BuildAutomation.TapTapBuilder.Build
+```
+
+更新 AutomationUnityBuildIOS 后，如果脚本有变化，也要同步更新到 Unity 游戏仓库中。
 
 ---
 
@@ -305,6 +326,7 @@ iOS 正式打包仍然必须在 macOS 上执行。
 | `10` | 选择配置并修改配置内容 |
 | `11` | 生成 Android APK/AAB 配置模板 `build-android.json` |
 | `12` | 生成 TikTok 小游戏配置模板 `build-tiktok.json` |
+| `14` | 生成 TapTap APK 配置模板 `build-taptap.json` |
 
 快捷指令可以追加参数：
 
@@ -318,26 +340,27 @@ iOS 正式打包仍然必须在 macOS 上执行。
 
 ## 配置文件说明
 
-配置文件是 JSON，iOS 示例见 `build-ios.sample.json`，Android 示例见 `build-android.sample.json`。
+配置文件是 JSON，iOS 示例见 `build-ios.sample.json`，Android 示例见 `build-android.sample.json`，TapTap 示例见 `build-taptap.sample.json`，TikTok 示例见 `build-tiktok.sample.json`。
 
 ### 通用字段
 
 | 字段 | 说明 |
 |------|------|
 | `configName` | 配置显示名，用于选择列表 |
-| `buildPlatform` | `ios` 或 `android` |
+| `buildPlatform` | `ios`、`android`、`taptap` 或 `tiktok` |
 | `repositoryType` | 仓库类型：`git`（默认）或 `plastic`（Unity VCS / Plastic SCM，含团结 DevOps 托管仓库） |
-| `repositoryUrl` | 仓库地址：`git` 填 clone 地址（HTTPS/SSH）；`plastic` 填 Plastic 存储库规格 `仓库名@服务器`，例如 `Notanote@tj_xxx@cloud.cn` |
+| `repositoryUrl` | 仓库地址：`git` 填 clone 地址（HTTPS/SSH）；`plastic` 填 Plastic 存储库规格 `仓库名@服务器`，例如 `YourGame@tj_xxx@cloud.cn` |
 | `allowedRepositoryUrls` | 仓库白名单，建议生产环境填写（Git 地址或 Plastic 仓库规格） |
 | `plasticExecutablePath` | 可选，Unity VCS / Plastic SCM 客户端 `cm` 的完整路径；留空时按 `PLASTIC_CM_PATH`、`PATH`、默认安装目录查找 |
 | `branch` | 构建分支；`plastic` 填 Plastic 分支路径（如 `/main/Release 3.X/Patch`），也支持 `br:`、`lb:`、`cs:` 对象规格 |
-| `workspaceRoot` | 工作区根目录（Git clone 或 Plastic 工作区所在目录） |
+| `workspaceRoot` | 工作区根目录（实际仓库目录为 `workspaceRoot/仓库目录名`）。若指向已有 Git / Plastic 工作区的父目录且仓库目录名与现有工作区文件夹一致，会直接复用现有工作区，不会重新下载 |
 | `allowedWorkspaceRoots` | 工作区允许根目录，防止配置逃逸到危险路径 |
 | `projectDirectoryName` | 仓库克隆后的目录名 |
 | `unityProjectRelativePath` | Unity 工程相对仓库根目录的路径，仓库根就是 Unity 工程时填 `.` |
 | `unityVersion` | Unity Hub 安装的版本号，用于推导 Unity 可执行文件路径 |
 | `unityExecutablePath` | Unity 可执行文件完整路径，优先级高于 `unityVersion` |
 | `unityBuildMethod` | Unity Editor 静态方法名 |
+| `buildProfile` | 可选，Unity 6000+ Build Profile 资产的项目内相对路径（`Assets/...*.asset`）；填写后通过 `-activeBuildProfile` 启动 Unity 并使用 Build Profile 的场景列表与平台设置，留空使用传统 `-buildTarget` + Build Settings 场景列表 |
 | `artifactsRoot` | 构建产物根目录 |
 | `allowedArtifactsRoots` | 产物允许根目录 |
 | `productName` | Unity Product Name |
@@ -355,7 +378,7 @@ iOS 正式打包仍然必须在 macOS 上执行。
 最容易填错的三个值：
 
 ```text
-repositoryUrl: Git 填 git clone 地址、Plastic 填 仓库名@服务器（例如 Notanote@tj_xxx@cloud.cn），不要填网页标题。
+repositoryUrl: Git 填 git clone 地址、Plastic 填 仓库名@服务器（例如 YourGame@tj_xxx@cloud.cn），不要填网页标题。
 unityProjectRelativePath: 通常是 .，不要填 build、Builds、XcodeProject。
 teamId: iOS 填 10 位 Apple Developer Team ID，不是公司名。
 ```
@@ -369,22 +392,28 @@ Plastic SCM（Unity VCS）项目通过配置字段 `repositoryType` 切换，仓
 ```json
 {
   "repositoryType": "plastic",
-  "repositoryUrl": "Notanote@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn",
+  "repositoryUrl": "YourGame@tj_xxx@cloud.cn",
   "allowedRepositoryUrls": [
-    "Notanote@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn"
+    "YourGame@tj_xxx@cloud.cn"
   ],
   "branch": "/main/Release 3.X/Patch",
-  "projectDirectoryName": "Notanote"
+  "projectDirectoryName": "YourGame"
 }
 ```
 
 说明：
 
-- 仓库规格格式为 `仓库名@服务器`：团结 DevOps 云端是 `仓库名@组织@cloud.cn`（例如 `Notanote@tj_xxx@cloud.cn`）；自建 Plastic 服务器是 `仓库名@主机[:端口]`。
-- `branch` 支持 Plastic 分支路径 `/main/Release 3.X/Patch`（自动转换为 `br:/main/Release 3.X/Patch`），也支持 `cs:<变更集>`、`lb:<标签>` 等对象规格。
+- 仓库规格格式为 `仓库名@服务器`：团结 DevOps 云端是 `仓库名@组织@cloud.cn`（例如 `YourGame@tj_xxx@cloud.cn`）；自建 Plastic 服务器是 `仓库名@主机[:端口]`。
+- `branch` 支持 Plastic 分支路径 `/main/Release 3.X/Patch`（自动转换为 `br:/main/Release 3.X/Patch`），也支持 `cs:<变更集>`、`lb:<标签>` 等对象规格。后台「项目管理」的默认分支下拉会用 `cm find branch` / `cm find label` 同时列出仓库里的分支和标签，选中标签会填入 `lb:<标签名>`。
 - 首次同步会执行 `cm workspace create <仓库名> <仓库目录> <仓库规格> --selector=<临时选择器文件>` 再 `cm update`，选择器格式与 Plastic 客户端生成的一致（`rep` / `path "/"` / `smartbranch`）。
 - 已有工作区会先从 `.plastic/plastic.selector` 校验关联仓库与配置一致，再执行同步：已在目标分支时 `cm update`，否则 `cm switch <分支规格>`。
-- `resetRepository=true` 时先执行 `cm undo . -r` 撤销未提交改动，再更新到目标分支最新变更集；不会删除未受版本控制的文件（例如 Unity `Library`，与 `preserveUnityLibraryOnReset` 语义一致）。
+- 已有工作区更新前会先执行 `cm status --short --noheader` 检查受版本控制的本地改动，并按 `localChangesPolicy` 处理：
+  - `prompt`（BuildServer 手动任务，Web 页面发起）：不自动撤销/搁置，停止打包并在任务错误与日志里列出改动，提示手动执行 `cm shelveset create . --all`（搁置保留）或 `cm undo . -r`（确认丢弃）后重新发起；
+  - `shelve`（BuildServer 自动任务，MCP / Gateway 发起）：先执行 `cm shelveset create . --all -c="AUB auto shelve ..."` 搁置为 shelveset，确认工作区干净后再 `cm update` / `cm switch`；搁置后仍有改动会报错停止；
+  - `undo`：直接 `cm undo . -r` 撤销受控改动；
+  - 留空（CLI 旧行为）：`resetRepository=true` 等同 `undo`，`resetRepository=false` 检测到改动直接停止打包。
+  以上处理都不会删除未受版本控制的私有文件（例如 Unity `Library`，`preserveUnityLibraryOnReset` 对 Plastic 无需额外处理）。
+- 复用本地已拉取的项目：`workspaceRoot` 填已有工作区的父目录、`projectDirectoryName` 填已有工作区文件夹名（例如 `workspaceRoot=D:\UnityProject\wkspaces`、`projectDirectoryName=Notanote`），工具检测到目录下已有 `.plastic` 工作区后会直接复用，只做 `cm update` / `cm switch`，不会重新下载；BuildServer 需要把该父目录加入 `BUILD_SERVER_ALLOWED_WORKSPACE_ROOTS`。打包任务里勾选「跳过仓库同步」时则完全不执行任何 `cm` 命令，直接使用现有代码构建。
 - 登录态与权限复用本机 `cm` 客户端（SSO 或已保存账号）；认证失败时日志会提示检查构建账号的 Plastic 登录状态和仓库读取权限。
 - `allowedRepositoryUrls` 白名单同样按仓库规格规范化后比较（忽略大小写与 `rep:` 前缀）。
 
@@ -434,6 +463,20 @@ Plastic SCM（Unity VCS）项目通过配置字段 `repositoryType` 切换，仓
 | `tiktokWebglOutputDirectory` | WebGL 输出目录，留空时自动生成 |
 | `tiktokUploadEnabled` | 是否自动上传到 TikTok 开放平台 |
 | `tiktokApiEndpoint` | TikTok 开放平台 API 地址，默认 `https://open-api.tiktokglobalshop.com` |
+
+### TapTap 字段
+
+| 字段 | 说明 |
+|------|------|
+| `taptapOutputDirectory` | TapTap APK 输出目录，留空时自动生成 |
+| `taptapApkPath` | TapTap APK 输出路径，必须以 `.apk` 结尾，留空时自动生成 |
+| `taptapAppId` | TapTap 商店游戏数字 ID（商店链接 `/app/` 后的数字） |
+| `taptapClientId` | TapTap 开放平台 Client ID |
+| `taptapServerSecret` | TapTap 开放平台 Server Secret，用于上传接口请求签名 |
+| `taptapUploadEnabled` | 是否在构建完成后自动上传 APK 到 TapTap |
+| `taptapApiEndpoint` | TapTap 上传 API 地址，默认 `https://cloud.tapapis.cn` |
+
+TapTap 渠道复用 Android 的 `androidMinSdkVersion`、`androidTargetSdkVersion` 与签名字段（`androidKeystoreName`、`androidKeystorePass`、`androidKeyaliasName`、`androidKeyaliasPass`）。
 
 ---
 
@@ -615,6 +658,56 @@ TikTok 相关代码在 `Modules/Tiktok/` 目录下，与 iOS/Android 完全独�
 
 ---
 
+## TapTap APK 打包
+
+### 基础流程
+
+TapTap APK 打包流程如下：
+
+1. 校验配置安全边界和仓库策略（Git 或 Plastic SCM）。
+2. 检查仓库客户端（`git` 或 `cm`）和 Unity。
+3. 创建本次运行目录和日志目录。
+4. 写入 `build-config-snapshot.json`。
+5. 拉取或更新 Unity 仓库。
+6. 调用 Unity BatchMode 执行 `BuildAutomation.TapTapBuilder.Build` 构建 Android APK（支持 Unity 6000+ Build Profile，可通过 `buildProfile` 指定渠道 Profile）。
+7. 可选调用 TapTap 开发者平台 APK 上传接口。
+
+TapTap 打包不需要 Xcode，`--skip-xcode` 会被忽略。
+
+### 生成配置
+
+```bash
+./AutomationUnityBuildIOS 14
+```
+
+等价完整命令：
+
+```bash
+./AutomationUnityBuildIOS init-config --config build-taptap.json --template --platform taptap
+```
+
+### 配置示例
+
+```json
+{
+  "buildPlatform": "taptap",
+  "unityBuildMethod": "BuildAutomation.TapTapBuilder.Build",
+  "buildProfile": "Assets/Settings/Build Profiles/AndroidTapTapRelease.asset",
+  "taptapAppId": "187168",
+  "taptapClientId": "your-client-id",
+  "taptapServerSecret": "your-server-secret",
+  "taptapUploadEnabled": true
+}
+```
+
+### 上传流程
+
+`taptapUploadEnabled=true` 时，工具会先请求 `taptapApiEndpoint` 的 `GET /apk/v1/upload-params`（请求头携带 `X-Tap-Ts`、`X-Tap-Nonce`、`X-Tap-Sign`，签名算法为对 method、path+query、按 ASCII 排序的小写 `X-Tap-*` 请求头与 body 计算 HMAC-SHA256 后 Base64），再使用响应返回的 URL、method 与 headers 将 APK 直传到云存储。上传完成后仍需到 TapTap 开发者平台提交审核。
+
+TapTap 相关代码在 `Modules/Taptap/` 目录下，与 iOS/Android/TikTok 独立，不影响已有打包流程。
+
+---
+
 ## 桌面客户端
 
 DesktopApp 是基于 Avalonia UI 11 + .NET 8 的原生 Windows 桌面客户端，复用主项目全部核心逻辑（AutomationWorkflow / BuildConfig / ConfigFileSelector / SampleFiles）。它把 CLI、BuildServer 和模板管理的能力整合到一个桌面应用中，所有操作离线可用。
@@ -625,7 +718,7 @@ DesktopApp 的配置和模板不再依赖启动时的当前工作目录，默认
 
 | 页面 | 功能 |
 |------|------|
-| **配置管理** | iOS/Android/TikTok 全字段编辑，配置文件名自动同步，模板选择器一键填充 |
+| **配置管理** | iOS/Android/TapTap/TikTok 全字段编辑，配置文件名自动同步，模板选择器一键填充 |
 | **打包任务** | 实时日志 tail、耗时计时器、清空日志、自动滚动 |
 | **环境检查** | 检查 Unity、Git、Xcode 等环境依赖 |
 | **产物浏览** | 文件列表、选中文件、双击打开、文件预览 |
@@ -634,7 +727,7 @@ DesktopApp 的配置和模板不再依赖启动时的当前工作目录，默认
 | **项目管理** | ProjectProfile 模板，管理仓库/工作目录等 |
 | **工程管理** | UnityProfile 模板，管理 Unity 版本/路径/BuildMethod/ProductName/BundleID |
 | **签名管理** | SigningProfile 模板，管理 iOS TeamID/ExportMethod/SigningStyle/Android Keystore |
-| **证书管理** | CertificateProfile 模板，管理 ASC API Key/Google Play/TikTok Token |
+| **证书管理** | CertificateProfile 模板，管理 ASC API Key/Google Play/TapTap/TikTok Token |
 | **服务器同步** | 连接 BuildServer REST API，双向同步模板和配置文件 |
 | **BuildServer 管理** | 自动检测或手动选择 BuildServer.exe 路径，一键启动/停止，健康检测 |
 | **数据管理** | 勾选导出各类数据为 JSON，导入 JSON 按 ID 去重合并 |
@@ -669,7 +762,7 @@ DesktopApp 提供四类配置模板，数据存储在上述数据根目录的 `p
 | 项目管理 | `projects.json` | 仓库地址、工作目录、产物目录等 |
 | 工程管理 | `unity-profiles.json` | Unity 版本、路径、BuildMethod、ProductName、BundleID |
 | 签名管理 | `signing-profiles.json` | iOS TeamID、ExportMethod、SigningStyle、Android Keystore |
-| 证书管理 | `certificates.json` | ASC API Key、Google Play Service Account、TikTok Token |
+| 证书管理 | `certificates.json` | ASC API Key、Google Play Service Account、TapTap Client ID/Server Secret、TikTok Token |
 
 在配置管理页面编辑表单顶部有四个模板选择器，各选一个点「应用」即可一键填充对应字段。应用模板后，被填充的字段区域会自动隐藏，减少界面干扰。
 

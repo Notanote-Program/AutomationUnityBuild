@@ -23,7 +23,9 @@ internal sealed record BuildPaths(
     string AndroidOutputDirectory,
     string ApkOutputPath,
     string AabOutputPath,
-    string TiktokWebglOutputDirectory)
+    string TiktokWebglOutputDirectory,
+    string TaptapOutputDirectory,
+    string TaptapApkPath)
 {
     public static BuildPaths Create(BuildConfig config)
     {
@@ -49,6 +51,11 @@ internal sealed record BuildPaths(
         string apkOutputPath = ResolvePath(config.ApkOutputPath, androidOutputDirectory, $"{productFileName}.apk");
         string aabOutputPath = ResolvePath(config.AabOutputPath, androidOutputDirectory, $"{productFileName}.aab");
         string tiktokWebglOutputDirectory = ResolvePath(config.TiktokWebglOutputDirectory, artifactsRunRoot, "TiktokWebGL");
+        string taptapOutputDirectory = ResolvePath(config.TaptapOutputDirectory, artifactsRunRoot, "TapTap");
+        string taptapApkPath = ResolvePath(
+            config.TaptapApkPath,
+            taptapOutputDirectory,
+            TaptapFileNames.ToUploadFileName($"{productFileName}.apk"));
 
         return new BuildPaths(
             runId,
@@ -73,7 +80,9 @@ internal sealed record BuildPaths(
             androidOutputDirectory,
             apkOutputPath,
             aabOutputPath,
-            tiktokWebglOutputDirectory);
+            tiktokWebglOutputDirectory,
+            taptapOutputDirectory,
+            taptapApkPath);
     }
 
     private static string ProjectDirectoryName(BuildConfig config)

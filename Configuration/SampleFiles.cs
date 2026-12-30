@@ -22,6 +22,7 @@ internal static class SampleFiles
           "unityVersion": "6000.0.0f1",
           "unityExecutablePath": "",
           "unityBuildMethod": "BuildAutomation.IOSBuilder.Build",
+          "buildProfile": "",
 
           "artifactsRoot": "~/UnityBuildArtifacts/YourUnityGame",
           "allowedArtifactsRoots": [
@@ -88,6 +89,7 @@ internal static class SampleFiles
           "unityVersion": "6000.0.0f1",
           "unityExecutablePath": "",
           "unityBuildMethod": "BuildAutomation.AndroidBuilder.Build",
+          "buildProfile": "",
 
           "artifactsRoot": "~/UnityBuildArtifacts/YourUnityGame-Android",
           "allowedArtifactsRoots": [
@@ -152,6 +154,7 @@ internal static class SampleFiles
           "unityVersion": "6000.0.0f1",
           "unityExecutablePath": "",
           "unityBuildMethod": "BuildAutomation.TiktokBuilder.Build",
+          "buildProfile": "",
 
           "artifactsRoot": "~/UnityBuildArtifacts/YourUnityGame-Tiktok",
           "allowedArtifactsRoots": [
@@ -172,6 +175,64 @@ internal static class SampleFiles
           "tiktokWebglOutputDirectory": "",
           "tiktokUploadEnabled": false,
           "tiktokApiEndpoint": "https://open-api.tiktokglobalshop.com",
+
+          "resetRepository": true,
+          "preserveUnityLibraryOnReset": true,
+          "saveConfigSnapshot": true,
+
+          "environment": {}
+        }
+        """;
+
+    public const string BuildTaptapConfigJson =
+        """
+        {
+          "configName": "taptap-release",
+          "buildPlatform": "taptap",
+          "repositoryUrl": "git@github.com:your-org/your-unity-game.git",
+          "allowedRepositoryUrls": [
+            "git@github.com:your-org/your-unity-game.git"
+          ],
+          "branch": "main",
+          "workspaceRoot": "~/UnityBuildWorkspace",
+          "allowedWorkspaceRoots": [
+            "~/UnityBuildWorkspace"
+          ],
+          "projectDirectoryName": "YourUnityGame",
+          "unityProjectRelativePath": ".",
+
+          "unityVersion": "6000.0.0f1",
+          "unityExecutablePath": "",
+          "unityBuildMethod": "BuildAutomation.TapTapBuilder.Build",
+          "buildProfile": "",
+
+          "artifactsRoot": "~/UnityBuildArtifacts/YourUnityGame-TapTap",
+          "allowedArtifactsRoots": [
+            "~/UnityBuildArtifacts/YourUnityGame-TapTap"
+          ],
+          "logsDirectory": "",
+
+          "bundleIdentifier": "com.company.game",
+          "productName": "Your Game",
+          "bundleVersion": "1.0.0",
+          "syncBundleVersionFromUnity": true,
+          "buildNumber": "1",
+          "autoIncrementBuildNumber": true,
+
+          "androidMinSdkVersion": "",
+          "androidTargetSdkVersion": "",
+          "androidKeystoreName": "",
+          "androidKeystorePass": "",
+          "androidKeyaliasName": "",
+          "androidKeyaliasPass": "",
+
+          "taptapOutputDirectory": "",
+          "taptapApkPath": "",
+          "taptapAppId": "",
+          "taptapClientId": "",
+          "taptapServerSecret": "",
+          "taptapUploadEnabled": false,
+          "taptapApiEndpoint": "https://cloud.tapapis.cn",
 
           "resetRepository": true,
           "preserveUnityLibraryOnReset": true,

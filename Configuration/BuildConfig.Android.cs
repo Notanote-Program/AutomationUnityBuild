@@ -14,14 +14,12 @@ internal sealed partial class BuildConfig
             throw new InvalidOperationException("buildPlatform=android 时 unityBuildMethod 不能使用 IOSBuilder。请改为 BuildAutomation.AndroidBuilder.Build。");
         }
 
-        if (!string.IsNullOrWhiteSpace(BuildNumber) &&
-            (!long.TryParse(BuildNumber, out long versionCode) || versionCode <= 0))
+        if (string.Equals(UnityBuildMethod, DefaultUnityBuildMethods.Taptap, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("Android buildNumber/versionCode 必须是大于 0 的整数。");
+            throw new InvalidOperationException("buildPlatform=android 时 unityBuildMethod 不能使用 TapTapBuilder。请改为 BuildAutomation.AndroidBuilder.Build。");
         }
 
-        ValidateOptionalInteger(AndroidMinSdkVersion, "androidMinSdkVersion");
-        ValidateOptionalInteger(AndroidTargetSdkVersion, "androidTargetSdkVersion");
+        ValidateAndroidVersionAndSdk();
 
         if (!GooglePlayUploadEnabled)
         {
@@ -55,9 +53,22 @@ internal sealed partial class BuildConfig
         }
     }
 
+    private void ValidateAndroidVersionAndSdk()
+    {
+        if (!string.IsNullOrWhiteSpace(BuildNumber) &&
+            (!long.TryParse(BuildNumber, out long versionCode) || versionCode <= 0))
+        {
+            throw new InvalidOperationException("Android buildNumber/versionCode 必须是大于 0 的整数。");
+        }
+
+        ValidateOptionalInteger(AndroidMinSdkVersion, "androidMinSdkVersion");
+        ValidateOptionalInteger(AndroidTargetSdkVersion, "androidTargetSdkVersion");
+    }
+
     private string DefaultUnityBuildMethod()
     {
         if (IsTiktok) return DefaultUnityBuildMethods.Tiktok;
+        if (IsTaptap) return DefaultUnityBuildMethods.Taptap;
         return IsAndroid ? DefaultUnityBuildMethods.Android : DefaultUnityBuildMethods.Ios;
     }
 

@@ -52,6 +52,9 @@ internal static class IosConfigWizard
         string unityBuildMethod = ConsolePrompts.AskOptional(
             "Unity 构建入口方法。保持默认即可，除非你改了 Assets/Editor/BuildIOS.cs",
             "BuildAutomation.IOSBuilder.Build");
+        string buildProfile = ConsolePrompts.AskOptional(
+            "Unity Build Profile 资产路径（Unity 6000+，例如 Assets/Settings/Build Profiles/iOS Release.asset；留空使用传统 Build Settings 场景列表）",
+            "").Replace('\\', '/');
 
         PrintSection("5. App 信息");
         string productName = ConsolePrompts.AskOptional("游戏显示名称 Product Name", projectDirectoryName);
@@ -156,6 +159,7 @@ internal static class IosConfigWizard
             UnityVersion = unityVersion,
             UnityExecutablePath = unityExecutablePath,
             UnityBuildMethod = unityBuildMethod,
+            BuildProfile = buildProfile,
 
             ArtifactsRoot = artifactsRoot,
             AllowedArtifactsRoots = [artifactsRoot],

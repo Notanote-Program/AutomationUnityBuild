@@ -11,6 +11,7 @@
         <Button Classes="primary" Content="刷新列表" Click="Refresh_Click" IsVisible="{Binding !IsEditing}" />
         <Button Classes="secondary" Content="新建 iOS" Click="CreateIos_Click" IsVisible="{Binding !IsEditing}" />
         <Button Classes="secondary" Content="新建 Android" Click="CreateAndroid_Click" IsVisible="{Binding !IsEditing}" />
+        <Button Classes="secondary" Content="新建 TapTap" Click="CreateTaptap_Click" IsVisible="{Binding !IsEditing}" />
         <Button Classes="secondary" Content="新建 TikTok" Click="CreateTiktok_Click" IsVisible="{Binding !IsEditing}" />
         <Button Classes="secondary" Content="编辑配置" Click="Edit_Click" IsVisible="{Binding !IsEditing}" />
         <Button Classes="secondary" Content="📂 导入配置文件" Click="ImportConfig_Click" IsVisible="{Binding !IsEditing}" />
@@ -133,6 +134,7 @@
               <ComboBox SelectedItem="{Binding EditConfig.Platform}">
                 <x:String>ios</x:String>
                 <x:String>android</x:String>
+                <x:String>taptap</x:String>
                 <x:String>tiktok</x:String>
               </ComboBox>
             </StackPanel>
@@ -154,7 +156,7 @@
               </StackPanel>
               <StackPanel Grid.Column="1" Margin="8,0,8,0">
                 <TextBlock Classes="FieldLabel" Text="仓库地址（Git URL / Plastic 规格）" />
-                <TextBox Text="{Binding EditConfig.RepositoryUrl}" Watermark="git@github.com:org/game.git 或 Notanote@tj_xxx@cloud.cn" />
+                <TextBox Text="{Binding EditConfig.RepositoryUrl}" Watermark="git@github.com:org/game.git 或 YourGame@tj_xxx@cloud.cn" />
               </StackPanel>
               <StackPanel Grid.Column="2" Margin="8,0,0,0">
                 <TextBlock Classes="FieldLabel" Text="项目目录名" />
@@ -307,6 +309,67 @@
                 </StackPanel>
               </Grid>
               <CheckBox Content="上传 Google Play" IsChecked="{Binding EditConfig.GooglePlayUploadEnabled}" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- TapTap 配置（Android APK 构建 + TapTap 上传，应用证书模板后隐藏上传部分） -->
+          <StackPanel Spacing="6" IsVisible="{Binding IsEditTaptap}">
+            <TextBlock Text="TapTap APK 配置" FontWeight="Bold" Foreground="#0D9488" />
+            <Grid ColumnDefinitions="*,*" Margin="0">
+              <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                <TextBlock Classes="FieldLabel" Text="TapTap 输出目录" />
+                <TextBox Text="{Binding EditConfig.TaptapOutputDirectory}" Watermark="留空自动生成" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                <TextBlock Classes="FieldLabel" Text="TapTap APK 路径" />
+                <TextBox Text="{Binding EditConfig.TaptapApkPath}" Watermark="留空自动生成，必须以 .apk 结尾" />
+              </StackPanel>
+            </Grid>
+            <StackPanel Spacing="6" IsVisible="{Binding ShowSigningFields}">
+              <TextBlock Text="Android 签名（TapTap APK 也使用 Android 签名）" FontWeight="Medium" Foreground="#16A34A" />
+              <Grid ColumnDefinitions="*,*" Margin="0">
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                  <TextBlock Classes="FieldLabel" Text="Keystore 路径" />
+                  <TextBox Text="{Binding EditConfig.AndroidKeystoreName}" Watermark="keystore 路径" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                  <TextBlock Classes="FieldLabel" Text="Key Alias" />
+                  <TextBox Text="{Binding EditConfig.AndroidKeyaliasName}" />
+                </StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,*" Margin="0">
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                  <TextBlock Classes="FieldLabel" Text="Keystore 密码" />
+                  <TextBox Text="{Binding EditConfig.AndroidKeystorePass}" PasswordChar="*" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                  <TextBlock Classes="FieldLabel" Text="Key Alias 密码" />
+                  <TextBox Text="{Binding EditConfig.AndroidKeyaliasPass}" PasswordChar="*" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+            <StackPanel Spacing="6" IsVisible="{Binding ShowCertFields}">
+              <Grid ColumnDefinitions="*,*" Margin="0">
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                  <TextBlock Classes="FieldLabel" Text="TapTap App ID" />
+                  <TextBox Text="{Binding EditConfig.TaptapAppId}" Watermark="商店链接 /app/ 后的数字 ID" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                  <TextBlock Classes="FieldLabel" Text="Client ID" />
+                  <TextBox Text="{Binding EditConfig.TaptapClientId}" Watermark="TapTap 开放平台 Client ID" />
+                </StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,*" Margin="0">
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                  <TextBlock Classes="FieldLabel" Text="Server Secret" />
+                  <TextBox Text="{Binding EditConfig.TaptapServerSecret}" PasswordChar="*" Watermark="TapTap 开放平台 Server Secret" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                  <TextBlock Classes="FieldLabel" Text="API 端点" />
+                  <TextBox Text="{Binding EditConfig.TaptapApiEndpoint}" Watermark="https://cloud.tapapis.cn" />
+                </StackPanel>
+              </Grid>
+              <CheckBox Content="上传 APK 到 TapTap" IsChecked="{Binding EditConfig.TaptapUploadEnabled}" />
             </StackPanel>
           </StackPanel>
 

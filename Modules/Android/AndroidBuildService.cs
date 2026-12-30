@@ -31,6 +31,7 @@ internal sealed class AndroidBuildService(BuildRunContext context)
         UnityCommandBuilder.AddPair(args, "-customAabPath", _paths.AabOutputPath);
         UnityCommandBuilder.AddBundleVersionArgs(args, _config, _logger);
         UnityCommandBuilder.AddCommonPlayerArgs(args, _config);
+        UnityCommandBuilder.AddBuildProfileArgs(args, _config, _logger);
         UnityCommandBuilder.AddPair(args, "-customAndroidMinSdkVersion", _config.AndroidMinSdkVersion);
         UnityCommandBuilder.AddPair(args, "-customAndroidTargetSdkVersion", _config.AndroidTargetSdkVersion);
         UnityCommandBuilder.AddPair(args, "-customAndroidKeystoreName", ResolveOptionalPath(_config.AndroidKeystoreName));

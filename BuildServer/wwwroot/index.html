@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Unity 自动化打包平台</title>
-  <link rel="stylesheet" href="/styles.css?v=20260820-sky-fresh">
+  <link rel="stylesheet" href="/styles.css?v=20261230-scm-workspace-auto">
 </head>
 <body>
   <main id="app">
@@ -161,6 +161,7 @@
                 <select id="configBuildPlatform">
                   <option value="ios">iOS</option>
                   <option value="android">Android APK/AAB</option>
+                  <option value="taptap">TapTap APK</option>
                   <option value="tiktok">TikTok 小游戏</option>
                 </select>
               </label>
@@ -280,7 +281,7 @@
                       <span>Android 输出</span>
                       <small>选择 APK、AAB 或两个都生成</small>
                     </summary>
-                    <div class="form-grid">
+                    <div id="androidOutputFields" class="form-grid">
                       <label>Android Build Format
                         <select id="configAndroidBuildFormat">
                           <option value="aab">AAB 包</option>
@@ -291,6 +292,8 @@
                       <label>Android 输出目录<input id="configAndroidOutputDirectory" placeholder="留空使用默认 Android 目录"></label>
                       <label>APK 输出路径<input id="configApkOutputPath" placeholder="留空自动生成"></label>
                       <label>AAB 输出路径<input id="configAabOutputPath" placeholder="留空自动生成"></label>
+                    </div>
+                    <div class="form-grid">
                       <label>Min SDK<input id="configAndroidMinSdkVersion" placeholder="例如 23"></label>
                       <label>Target SDK<input id="configAndroidTargetSdkVersion" placeholder="例如 35"></label>
                     </div>
@@ -375,6 +378,42 @@
                     </div>
                   </details>
                 </div>
+
+                <div id="taptapConfigFields" class="platform-section hidden">
+                  <details class="config-section" open>
+                    <summary>
+                      <span>TapTap APK 输出</span>
+                      <small>APK 输出位置（TapTap 商店只接受 APK）</small>
+                    </summary>
+                    <div class="form-grid">
+                      <label>TapTap 输出目录<input id="configTaptapOutputDirectory" placeholder="留空使用默认 TapTap 目录"></label>
+                      <label>TapTap APK 路径<input id="configTaptapApkPath" placeholder="留空自动生成，必须以 .apk 结尾"></label>
+                    </div>
+                  </details>
+
+                  <details class="config-section" open>
+                    <summary>
+                      <span>TapTap 上传（开发者平台 API）</span>
+                      <small>App ID、Client ID 和 Server Secret</small>
+                    </summary>
+                    <div class="form-grid">
+                      <label>TapTap App ID<input id="configTaptapAppId" placeholder="商店链接 /app/ 后的数字 ID"></label>
+                      <label>Client ID<input id="configTaptapClientId" placeholder="TapTap 开放平台 Client ID"></label>
+                      <label>Server Secret<input id="configTaptapServerSecret" type="password" placeholder="TapTap 开放平台 Server Secret"></label>
+                      <label>API 端点<input id="configTaptapApiEndpoint" value="https://cloud.tapapis.cn"></label>
+                    </div>
+                  </details>
+
+                  <details id="taptapUploadSection" class="config-section optional-section">
+                    <summary>
+                      <span>TapTap 上传开关</span>
+                      <small>只有需要自动上传 TapTap 时才打开</small>
+                    </summary>
+                    <div class="form-grid">
+                      <label><input id="configTaptapUploadEnabled" type="checkbox"> 上传 APK 到 TapTap</label>
+                    </div>
+                  </details>
+                </div>
               </div>
               <label><input id="configAllowMcp" type="checkbox"> 允许 MCP 使用</label>
               <div class="form-actions">
@@ -401,28 +440,65 @@
               <h3 id="projectProfileFormTitle">新增项目</h3>
               <p class="muted">管理项目仓库信息（Git / Plastic SCM / 团结 DevOps）、工作区和产物目录。Unity 工程设置请到「工程管理」。</p>
               <input id="projectProfileId" type="hidden">
-              <label>项目名称<input id="projectProfileName" placeholder="例如：主力项目" required></label>
-              <label>仓库类型
-                <select id="projectProfileRepoType">
+              <label title="项目名称：在 BuildServer 里显示的项目名，用于分组配置和打包任务。"><span>项目名称</span><input id="projectProfileName" placeholder="例如：主力项目" required></label>
+              <label title="仓库类型（SCM）：当前选择 Git，使用 git clone / fetch / pull 同步代码；请确保构建机能访问仓库（SSH Key 或 credential helper）。">
+                <span>仓库类型（SCM）</span>
+                <select id="projectProfileRepoType" title="仓库类型（SCM）：当前选择 Git，使用 git clone / fetch / pull 同步代码；请确保构建机能访问仓库（SSH Key 或 credential helper）。">
                   <option value="git">Git</option>
                   <option value="plastic">Plastic SCM / 团结 DevOps（Unity VCS）</option>
                 </select>
               </label>
-              <label><span id="projectProfileRepoLabel">Git 仓库</span><input id="projectProfileRepo" placeholder="git@github.com:org/game.git" required></label>
+              <label title="Git 仓库地址：填 git clone 可直接使用的 HTTPS/SSH 地址，例如 git@github.com:org/game.git 或 https://github.com/org/game.git。"><span id="projectProfileRepoLabel">Git 仓库</span><input id="projectProfileRepo" title="Git 仓库地址：填 git clone 可直接使用的 HTTPS/SSH 地址，例如 git@github.com:org/game.git 或 https://github.com/org/game.git。" placeholder="git@github.com:org/game.git" required></label>
+              <p id="projectProfileScmHint" class="muted small" style="margin: -6px 0 14px;">Git：仓库填 git clone 可用地址（HTTPS/SSH），分支填普通分支名（如 main）；允许分支支持 * 通配（如 main*、release/*）。</p>
+              <div class="scm-detect-row">
+                <button id="projectProfileDetectBtn" class="secondary" type="button" title="选择打包服务器上已有的 Git / Plastic SCM 工作区目录，自动识别并填入仓库类型（SCM）、仓库地址/规格、默认分支和允许分支（同时填入对应的 Workspace Root 与仓库目录名）。">选择服务器上的 SCM 工作区…</button>
+                <span id="projectProfileDetectHint" class="muted small scm-detect-hint">选择服务器上已拉取的工作区目录，自动识别并填入 SCM 配置。</span>
+              </div>
               <div class="form-grid">
-                <label><span id="projectProfileBranchLabel">默认分支</span><input id="projectProfileBranch" value="main"></label>
-                <label>允许分支<input id="projectProfileAllowedBranches" value="main" placeholder="main,release/*"></label>
-                <label>默认平台
+                <label class="span-2" title="默认分支：Git 构建时 clone/checkout 的分支名，例如 main。点输入框可从仓库分支列表选择，也可手动填写。">
+                  <span id="projectProfileBranchLabel">默认分支</span>
+                  <div class="branch-picker">
+                    <input id="projectProfileBranch" value="main" list="projectProfileBranchList" autocomplete="off" title="默认分支：Git 构建时 clone/checkout 的分支名，例如 main。点输入框可从仓库分支列表选择，也可手动填写。">
+                    <datalist id="projectProfileBranchList"></datalist>
+                    <button id="projectProfileBranchReloadBtn" class="secondary" type="button">刷新分支/标签</button>
+                  </div>
+                  <span id="projectProfileBranchHint" class="muted small"></span>
+                </label>
+                <label class="span-2" title="允许分支：限制可发起构建的 Git 分支，逗号分隔，支持 * 通配（如 main*、release/*）。">
+                  <span>允许分支</span>
+                  <input id="projectProfileAllowedBranches" value="main" placeholder="main,release/*" title="允许分支：限制可发起构建的 Git 分支，逗号分隔，支持 * 通配（如 main*、release/*）。">
+                </label>
+                <label title="默认平台：新建配置时默认选择的打包平台。">
+                  <span>默认平台</span>
                   <select id="projectProfileDefaultPlatform">
                     <option value="ios">iOS</option>
                     <option value="android">Android</option>
+                    <option value="taptap">TapTap APK</option>
                     <option value="tiktok">TikTok 小游戏</option>
                   </select>
                 </label>
-                <label>仓库目录名<input id="projectProfileDirName" placeholder="留空自动推断"></label>
-                <label>Workspace Root<input id="projectProfileWorkspace" value="~/UnityBuildWorkspace" placeholder="~/UnityBuildWorkspace（支持 ~ 表示用户目录）"></label>
-                <label>Artifacts Root<input id="projectProfileArtifacts" value="~/UnityBuildArtifacts" placeholder="~/UnityBuildArtifacts（支持 ~ 表示用户目录）"></label>
+                <label title="仓库目录名：工作区里的项目文件夹名，实际代码目录 = Workspace Root/仓库目录名。留空时按仓库地址自动推断。">
+                  <span>仓库目录名</span>
+                  <input id="projectProfileDirName" placeholder="留空自动推断">
+                </label>
+                <label class="span-2" title="Workspace Root：打包机上的工作区父目录（实际代码目录 = Workspace Root/仓库目录名）。可点击「浏览服务器目录」直接选择，也可以手动填写或从候选项选取。">
+                  <span>Workspace Root</span>
+                  <div class="branch-picker">
+                    <input id="projectProfileWorkspace" value="~/UnityBuildWorkspace" list="projectProfileWorkspaceList" autocomplete="off" placeholder="~/UnityBuildWorkspace（支持 ~ 表示用户目录）">
+                    <button id="projectProfileWorkspaceBrowseBtn" class="secondary" type="button" title="浏览服务器上允许的目录并选择为 Workspace Root">浏览服务器目录…</button>
+                  </div>
+                  <datalist id="projectProfileWorkspaceList"></datalist>
+                </label>
+                <label class="span-2" title="Artifacts Root：打包产物与日志的输出根目录，每次构建会生成独立的 runId 子目录。可点击「浏览服务器目录」直接选择，也可以手动填写或从候选项选取。">
+                  <span>Artifacts Root</span>
+                  <div class="branch-picker">
+                    <input id="projectProfileArtifacts" value="~/UnityBuildArtifacts" list="projectProfileArtifactsList" autocomplete="off" placeholder="~/UnityBuildArtifacts（支持 ~ 表示用户目录）">
+                    <button id="projectProfileArtifactsBrowseBtn" class="secondary" type="button" title="浏览服务器上允许的目录并选择为 Artifacts Root">浏览服务器目录…</button>
+                  </div>
+                  <datalist id="projectProfileArtifactsList"></datalist>
+                </label>
               </div>
+              <p class="muted small" style="margin: -6px 0 14px;">代码实际目录 = <code>Workspace Root/仓库目录名</code>。想直接复用已拉取的本地项目时，把 Workspace Root 填成已有工作区的父目录、仓库目录名填成已有工作区文件夹名（例如 Workspace Root 填 <code>D:\UnityProject\wkspaces</code>、仓库目录名填 <code>Notanote</code>），就不会重新下载；打包任务里再勾选「跳过仓库同步」可直接用现有代码构建。</p>
               <label>说明<textarea id="projectProfileDescription" rows="2"></textarea></label>
               <div class="form-actions">
                 <button id="projectProfileSaveBtn" type="submit">保存项目</button>
@@ -512,13 +588,14 @@
           <div class="grid two">
             <form id="certProfileForm" class="panel">
               <h3 id="certProfileFormTitle">新增证书模板</h3>
-              <p class="muted">管理上传配置：App Store Connect、Google Play、TikTok 的 API Key 和上传设置。签名相关配置请到「签名管理」。</p>
+              <p class="muted">管理上传配置：App Store Connect、Google Play、TapTap、TikTok 的 API Key 和上传设置。签名相关配置请到「签名管理」。</p>
               <input id="certProfileId" type="hidden">
               <label>模板名称<input id="certProfileName" placeholder="例如：App Store Connect 上传" required></label>
               <label>适用平台
                 <select id="certProfilePlatform">
                   <option value="ios">iOS</option>
                   <option value="android">Android</option>
+                  <option value="taptap">TapTap</option>
                   <option value="tiktok">TikTok</option>
                   <option value="all">全部</option>
                 </select>
@@ -588,6 +665,18 @@
                   </div>
                 </details>
               </div>
+              <div id="certProfileTaptapFields" class="platform-section hidden">
+                <details class="config-section" open>
+                  <summary><span>TapTap 上传</span><small>App ID、Client ID、Server Secret 和上传</small></summary>
+                  <div class="form-grid">
+                    <label>TapTap App ID<input id="certProfileTaptapAppId"></label>
+                    <label>Client ID<input id="certProfileTaptapClientId"></label>
+                    <label>Server Secret<input id="certProfileTaptapToken" type="password"></label>
+                    <label>API 端点<input id="certProfileTaptapEndpoint" value="https://cloud.tapapis.cn"></label>
+                    <label><input id="certProfileTaptapUpload" type="checkbox"> 上传 TapTap</label>
+                  </div>
+                </details>
+              </div>
               <div class="form-actions">
                 <button id="certProfileSaveBtn" type="submit">保存模板</button>
                 <button id="certProfileCancelBtn" class="secondary hidden" type="button">取消编辑</button>
@@ -599,7 +688,7 @@
                 <div>
                   <p class="eyebrow">模板登记</p>
                   <h3>已有证书模板</h3>
-                  <p class="muted">新建配置时选择证书模板填充上传配置（App Store Connect、Google Play、TikTok）。</p>
+                  <p class="muted">新建配置时选择证书模板填充上传配置（App Store Connect、Google Play、TapTap、TikTok）。</p>
                 </div>
               </header>
               <div id="certProfilesList" class="list"></div>
@@ -800,7 +889,7 @@
                 <h4>项目字段</h4>
                 <dl>
                   <dt>仓库类型 / 仓库地址</dt>
-                  <dd>Git：填写可 clone 的地址，例如 <code>git@github.com:org/game.git</code> 或 <code>https://github.com/org/game.git</code>。<br>Plastic SCM（含团结 DevOps 托管仓库）：填写 Plastic 存储库规格 <code>仓库名@服务器</code>，例如 <code>Notanote@tj_xxx@cloud.cn</code>；分支填写 Plastic 分支路径，例如 <code>/main/Release 3.X/Patch</code>。</dd>
+                  <dd>Git：填写可 clone 的地址，例如 <code>git@github.com:org/game.git</code> 或 <code>https://github.com/org/game.git</code>。<br>Plastic SCM（含团结 DevOps 托管仓库）：填写 Plastic 存储库规格 <code>仓库名@服务器</code>，例如 <code>YourGame@tj_xxx@cloud.cn</code>；分支填写 Plastic 分支路径，例如 <code>/main/Release 3.X/Patch</code>。</dd>
                   <dt>允许分支</dt>
                   <dd>限制可打包分支，例如 <code>main</code>、<code>release/*</code>。多个用逗号隔开。</dd>
                   <dt>Workspace Root</dt>
@@ -851,6 +940,22 @@
                   <dd>不确定可留空，使用 Unity 项目设置；强制指定时填整数，例如 <code>23</code>、<code>35</code>。</dd>
                   <dt>Keystore</dt>
                   <dd>正式 Android 包需要签名文件路径、Keystore 密码、Key Alias 和 Alias 密码。路径必须是打包机本地<strong>绝对路径</strong>，支持 <code>~</code>，如 <code>~/Secrets/game.keystore</code>。</dd>
+                </dl>
+              </article>
+
+              <article>
+                <h4>TapTap 字段</h4>
+                <dl>
+                  <dt>TapTap 输出目录 / APK 路径</dt>
+                  <dd>TapTap 渠道只生成 APK。留空时输出到本次产物目录下的 <code>TapTap</code> 文件夹。Android Min SDK / Target SDK 与 Android 签名（Keystore）字段同样适用于 TapTap。</dd>
+                  <dt>TapTap App ID</dt>
+                  <dd>TapTap 商店游戏数字 ID，例如 <code>https://www.taptap.cn/app/187168</code> 中的 <code>187168</code>。</dd>
+                  <dt>Client ID / Server Secret</dt>
+                  <dd>在 TapTap 开发者平台开启应用配置后获得的开放平台凭据，用于 APK 上传接口签名。Server Secret 是敏感信息，请妥善保管。</dd>
+                  <dt>API 端点</dt>
+                  <dd>TapTap 上传 API 地址，默认 <code>https://cloud.tapapis.cn</code>，一般不需要修改。</dd>
+                  <dt>上传 APK 到 TapTap</dt>
+                  <dd>勾选后，APK 构建完成会自动调用 TapTap 上传接口获取直传参数，并把 APK 上传到 TapTap 开发者平台（仍需在后台提交审核）。</dd>
                 </dl>
               </article>
 
@@ -1203,7 +1308,42 @@
     </div>
   </section>
 
+  <section id="serverPathModal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal path-modal" role="dialog" aria-modal="true" aria-labelledby="serverPathTitle">
+      <header class="modal-header">
+        <div>
+          <h2 id="serverPathTitle">选择服务器目录</h2>
+          <p id="serverPathSubTitle" class="muted"></p>
+        </div>
+        <button id="serverPathClose" class="secondary" type="button">关闭</button>
+      </header>
+      <div class="modal-body">
+        <div class="path-browser-toolbar">
+          <label title="可输入或粘贴服务器上的目录路径后点「跳转」；仅允许浏览服务端配置的允许目录。">
+            <span>当前路径</span>
+            <input id="serverPathInput" autocomplete="off" placeholder="输入或粘贴服务器目录路径">
+          </label>
+          <button id="serverPathGoBtn" class="secondary" type="button">跳转</button>
+          <button id="serverPathUpBtn" class="secondary" type="button">上一级</button>
+        </div>
+        <div id="serverPathRoots" class="path-browser-roots" aria-label="允许的根目录"></div>
+        <p id="serverPathMessage" class="muted small path-browser-message"></p>
+        <div id="serverPathList" class="path-browser-list"></div>
+      </div>
+      <footer class="modal-footer path-browser-footer">
+        <div class="path-browser-footer-left">
+          <button id="serverPathCreateBtn" class="secondary hidden" type="button">创建此目录</button>
+          <button id="serverPathNewFolderBtn" class="secondary hidden" type="button">新建子文件夹…</button>
+        </div>
+        <div class="path-browser-footer-right">
+          <button id="serverPathSelectBtn" type="button">选择当前目录</button>
+          <button id="serverPathCancelBtn" class="secondary" type="button">取消</button>
+        </div>
+      </footer>
+    </div>
+  </section>
+
   <script src="/runtime.js?v=20260820-sky-fresh"></script>
-  <script src="/app.js?v=20260820-sky-fresh"></script>
+  <script src="/app.js?v=20261230-scm-workspace-auto"></script>
 </body>
 </html>

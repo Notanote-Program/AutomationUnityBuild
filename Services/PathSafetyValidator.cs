@@ -35,6 +35,11 @@ internal sealed class PathSafetyValidator(BuildRunContext context)
                 RequireParentUnderAnyRoot(_paths.AabOutputPath, [_paths.ArtifactsRunRoot], "AAB 输出路径");
             }
         }
+        else if (_config.IsTaptap)
+        {
+            RequireUnderAnyRoot(_paths.TaptapOutputDirectory, [_paths.ArtifactsRunRoot], "TapTap 输出目录");
+            RequireParentUnderAnyRoot(_paths.TaptapApkPath, [_paths.ArtifactsRunRoot], "TapTap APK 输出路径");
+        }
         else
         {
             RequireUnderAnyRoot(_paths.XcodeOutputDirectory, [_paths.ArtifactsRunRoot], "Xcode 输出目录");

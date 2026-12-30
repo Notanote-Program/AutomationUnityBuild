@@ -5,14 +5,15 @@ namespace AutomationUnityBuildIOS;
 /// </summary>
 internal static class PlasticClientLocator
 {
-    public static bool TryLocate(BuildConfig config, out string executablePath, out string error)
+    /// <summary>按候选顺序定位 cm：显式配置路径（需先解析为绝对路径）→ PLASTIC_CM_PATH → PATH → 各平台默认安装目录。</summary>
+    public static bool TryLocate(string? configuredExecutablePath, out string executablePath, out string error)
     {
         executablePath = "";
         error = "";
 
-        if (!string.IsNullOrWhiteSpace(config.PlasticExecutablePath))
+        if (!string.IsNullOrWhiteSpace(configuredExecutablePath))
         {
-            string configuredPath = config.ResolveConfiguredPath(config.PlasticExecutablePath);
+            string configuredPath = Path.GetFullPath(configuredExecutablePath);
             if (File.Exists(configuredPath))
             {
                 executablePath = configuredPath;

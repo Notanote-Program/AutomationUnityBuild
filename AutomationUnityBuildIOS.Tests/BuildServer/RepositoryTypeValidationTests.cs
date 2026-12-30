@@ -6,7 +6,7 @@ namespace AutomationUnityBuildIOS.Tests.BuildServer;
 
 public sealed class RepositoryTypeValidationTests
 {
-    private const string TuanjieSpec = "Notanote@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn";
+    private const string TuanjieSpec = "YourGame@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn";
 
     [Fact]
     public void NormalizeRepositoryType_UnknownValue_ThrowsClientError()
@@ -61,12 +61,12 @@ public sealed class RepositoryTypeValidationTests
     {
         var project = new ProjectRecord
         {
-            Name = "Notanote",
+            Name = "YourGame",
             RepositoryType = RepositoryTypes.Plastic,
             RepositoryUrl = TuanjieSpec
         };
 
-        Assert.Equal("Notanote", InvokeDeriveProjectDirectoryName(project));
+        Assert.Equal("YourGame", InvokeDeriveProjectDirectoryName(project));
     }
 
     private static string InvokeNormalizeRepositoryType(string? value)

@@ -110,4 +110,43 @@ public class UnityCommandBuilderTests
         Assert.Equal("-key", args[0]);
         Assert.Equal("value", args[1]);
     }
+
+    [Fact]
+    public void CreateBatchModeArgs_WithBuildProfile_UsesActiveBuildProfile()
+    {
+        BuildConfig config = CreateTestConfig();
+        config.BuildProfile = "Assets/Settings/Build Profiles/AndroidRelease.asset";
+        BuildPaths paths = BuildPaths.Create(config);
+
+        List<string> args = UnityCommandBuilder.CreateBatchModeArgs(config, paths, "Android");
+
+        int index = args.IndexOf("-activeBuildProfile");
+        Assert.True(index >= 0);
+        Assert.Equal(config.BuildProfile, args[index + 1]);
+        Assert.DoesNotContain("-buildTarget", args);
+        Assert.Contains("-executeMethod", args);
+    }
+
+    [Fact]
+    public void AddBuildProfileArgs_WithBuildProfile_AddsCustomArg()
+    {
+        BuildConfig config = CreateTestConfig();
+        config.BuildProfile = "Assets/Settings/Build Profiles/AndroidRelease.asset";
+        List<string> args = [];
+        UnityCommandBuilder.AddBuildProfileArgs(args, config, TestHelpers.CreateTestLogger());
+
+        int index = args.IndexOf("-customBuildProfile");
+        Assert.True(index >= 0);
+        Assert.Equal(config.BuildProfile, args[index + 1]);
+    }
+
+    [Fact]
+    public void AddBuildProfileArgs_WithoutBuildProfile_DoesNotAdd()
+    {
+        BuildConfig config = CreateTestConfig();
+        List<string> args = [];
+        UnityCommandBuilder.AddBuildProfileArgs(args, config, TestHelpers.CreateTestLogger());
+
+        Assert.Empty(args);
+    }
 }

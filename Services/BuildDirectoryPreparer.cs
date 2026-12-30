@@ -29,6 +29,13 @@ internal sealed class BuildDirectoryPreparer(BuildRunContext context)
             return;
         }
 
+        if (_config.IsTaptap)
+        {
+            EnsureDirectoryExists(_paths.TaptapOutputDirectory, "TapTap 输出目录");
+            EnsureParentDirectoryExists(_paths.TaptapApkPath, "TapTap APK 输出父目录");
+            return;
+        }
+
         EnsureParentDirectoryExists(_paths.ArchivePath, "Xcode archive 父目录");
         if (_config.GenerateExportOptionsPlist)
         {

@@ -115,7 +115,7 @@ internal static class ConfigEditor
         {
             config.RepositoryType = ConsolePrompts.AskChoice("Repository Type (git / plastic，plastic 指 Unity VCS / Plastic SCM 含团结 DevOps)", ["git", "plastic"], Default(RepositoryTypes.Normalize(config.RepositoryType), RepositoryTypes.Git));
             Console.WriteLine(config.RepositoryType == RepositoryTypes.Plastic
-                ? "repositoryUrl 需填 Plastic 仓库规格（仓库名@服务器，例如 Notanote@tj_xxx@cloud.cn），branch 填 Plastic 分支路径（例如 /main/Release 3.X/Patch）。"
+                ? "repositoryUrl 需填 Plastic 仓库规格（仓库名@服务器，例如 YourGame@tj_xxx@cloud.cn），branch 填 Plastic 分支路径（例如 /main/Release 3.X/Patch）。"
                 : "repositoryUrl 需填 git clone 地址，branch 填 Git 分支名。");
             return true;
         }),
@@ -232,7 +232,7 @@ internal static class ConfigEditor
         new(28, "配置文件信息", "Build Platform", config => Display(config.BuildPlatform), config =>
         {
             string previousPlatform = config.BuildPlatform;
-            string platform = ConsolePrompts.AskChoice("Build Platform", [BuildPlatforms.Ios, BuildPlatforms.Android, BuildPlatforms.Tiktok], Default(config.BuildPlatform, BuildPlatforms.Ios));
+            string platform = ConsolePrompts.AskChoice("Build Platform", [BuildPlatforms.Ios, BuildPlatforms.Android, BuildPlatforms.Taptap, BuildPlatforms.Tiktok], Default(config.BuildPlatform, BuildPlatforms.Ios));
             if (previousPlatform == platform)
             {
                 return true;
@@ -250,6 +250,7 @@ internal static class ConfigEditor
             config.UnityBuildMethod = platform switch
             {
                 BuildPlatforms.Android => DefaultUnityBuildMethods.Android,
+                BuildPlatforms.Taptap => DefaultUnityBuildMethods.Taptap,
                 BuildPlatforms.Tiktok => DefaultUnityBuildMethods.Tiktok,
                 _ => DefaultUnityBuildMethods.Ios
             };
@@ -280,32 +281,32 @@ internal static class ConfigEditor
         {
             config.AndroidMinSdkVersion = AskOptionalInteger("Android Min SDK Version", config.AndroidMinSdkVersion);
             return true;
-        }) { IsVisible = config => config.IsAndroid },
+        }) { IsVisible = config => config.IsAndroid || config.IsTaptap },
         new(34, "Android 构建", "Android Target SDK Version", config => Display(config.AndroidTargetSdkVersion), config =>
         {
             config.AndroidTargetSdkVersion = AskOptionalInteger("Android Target SDK Version", config.AndroidTargetSdkVersion);
             return true;
-        }) { IsVisible = config => config.IsAndroid },
+        }) { IsVisible = config => config.IsAndroid || config.IsTaptap },
         new(35, "Android 签名", "Keystore Path", config => Display(config.AndroidKeystoreName), config =>
         {
             config.AndroidKeystoreName = AskString("Keystore Path", config.AndroidKeystoreName);
             return true;
-        }) { IsVisible = config => config.IsAndroid },
+        }) { IsVisible = config => config.IsAndroid || config.IsTaptap },
         new(36, "Android 签名", "Keystore Password", config => SecretDisplay(config.AndroidKeystorePass), config =>
         {
             config.AndroidKeystorePass = AskString("Keystore Password", config.AndroidKeystorePass);
             return true;
-        }) { IsVisible = config => config.IsAndroid },
+        }) { IsVisible = config => config.IsAndroid || config.IsTaptap },
         new(37, "Android 签名", "Key Alias Name", config => Display(config.AndroidKeyaliasName), config =>
         {
             config.AndroidKeyaliasName = AskString("Key Alias Name", config.AndroidKeyaliasName);
             return true;
-        }) { IsVisible = config => config.IsAndroid },
+        }) { IsVisible = config => config.IsAndroid || config.IsTaptap },
         new(38, "Android 签名", "Key Alias Password", config => SecretDisplay(config.AndroidKeyaliasPass), config =>
         {
             config.AndroidKeyaliasPass = AskString("Key Alias Password", config.AndroidKeyaliasPass);
             return true;
-        }) { IsVisible = config => config.IsAndroid },
+        }) { IsVisible = config => config.IsAndroid || config.IsTaptap },
         new(39, "Google Play", "Upload Enabled", config => BoolText(config.GooglePlayUploadEnabled), config =>
         {
             config.GooglePlayUploadEnabled = ConsolePrompts.AskBool("Google Play Upload Enabled", config.GooglePlayUploadEnabled);
@@ -350,7 +351,42 @@ internal static class ConfigEditor
         {
             config.GooglePlayUserFraction = AskOptionalFraction("Google Play User Fraction", config.GooglePlayUserFraction);
             return true;
-        }) { IsVisible = config => config.IsAndroid }
+        }) { IsVisible = config => config.IsAndroid },
+        new(69, "TapTap", "TapTap Output Directory", config => Display(config.TaptapOutputDirectory), config =>
+        {
+            config.TaptapOutputDirectory = AskString("TapTap Output Directory", config.TaptapOutputDirectory);
+            return true;
+        }) { IsVisible = config => config.IsTaptap },
+        new(70, "TapTap", "TapTap APK Path", config => Display(config.TaptapApkPath), config =>
+        {
+            config.TaptapApkPath = AskString("TapTap APK Path", config.TaptapApkPath);
+            return true;
+        }) { IsVisible = config => config.IsTaptap },
+        new(71, "TapTap", "TapTap App ID", config => Display(config.TaptapAppId), config =>
+        {
+            config.TaptapAppId = AskString("TapTap App ID（TapTap 商店链接 /app/<数字ID>）", config.TaptapAppId);
+            return true;
+        }) { IsVisible = config => config.IsTaptap },
+        new(72, "TapTap", "TapTap Client ID", config => Display(config.TaptapClientId), config =>
+        {
+            config.TaptapClientId = AskString("TapTap Client ID", config.TaptapClientId);
+            return true;
+        }) { IsVisible = config => config.IsTaptap },
+        new(73, "TapTap", "TapTap Server Secret", config => SecretDisplay(config.TaptapServerSecret), config =>
+        {
+            config.TaptapServerSecret = AskSecret("TapTap Server Secret", config.TaptapServerSecret);
+            return true;
+        }) { IsVisible = config => config.IsTaptap },
+        new(74, "TapTap", "Upload Enabled", config => BoolText(config.TaptapUploadEnabled), config =>
+        {
+            config.TaptapUploadEnabled = ConsolePrompts.AskBool("TapTap Upload Enabled", config.TaptapUploadEnabled);
+            return true;
+        }) { IsVisible = config => config.IsTaptap },
+        new(75, "TapTap", "TapTap API Endpoint", config => Display(config.TaptapApiEndpoint), config =>
+        {
+            config.TaptapApiEndpoint = AskString("TapTap API Endpoint", config.TaptapApiEndpoint);
+            return true;
+        }) { IsVisible = config => config.IsTaptap }
     ];
 
     public static void Run(string configPath)
@@ -451,6 +487,10 @@ internal static class ConfigEditor
             Console.WriteLine($"Android: format={config.AndroidBuildFormat}, minSdk={Display(config.AndroidMinSdkVersion)}, targetSdk={Display(config.AndroidTargetSdkVersion)}");
             Console.WriteLine($"Google Play: upload={config.GooglePlayUploadEnabled}, track={config.GooglePlayTrack}, artifact={config.GooglePlayUploadArtifact}");
         }
+        if (config.IsTaptap)
+        {
+            Console.WriteLine($"TapTap: upload={config.TaptapUploadEnabled}, appId={Display(config.TaptapAppId)}, apk={Display(config.TaptapApkPath)}");
+        }
         Console.WriteLine($"工作区: {config.WorkspaceRoot}");
         Console.WriteLine($"产物: {config.ArtifactsRoot}");
         Console.WriteLine($"resetRepository={config.ResetRepository}, preserveLibrary={config.PreserveUnityLibraryOnReset}");
@@ -482,6 +522,19 @@ internal static class ConfigEditor
     private static string AskString(string label, string currentValue)
     {
         Console.WriteLine($"{label} 当前值: {Display(currentValue)}");
+        Console.Write($"{label} 新值，直接回车保持不变，输入 CLEAR 清空: ");
+        string value = Console.ReadLine()?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return currentValue;
+        }
+
+        return value.Equals("CLEAR", StringComparison.OrdinalIgnoreCase) ? "" : value;
+    }
+
+    private static string AskSecret(string label, string currentValue)
+    {
+        Console.WriteLine($"{label} 当前值: {SecretDisplay(currentValue)}");
         Console.Write($"{label} 新值，直接回车保持不变，输入 CLEAR 清空: ");
         string value = Console.ReadLine()?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(value))
@@ -541,7 +594,7 @@ internal static class ConfigEditor
                     return normalized;
                 }
 
-                Console.WriteLine("Plastic SCM 仓库规格格式不正确，请填写 仓库名@服务器，例如 Notanote@tj_xxx@cloud.cn 或 repo@server:8084。");
+                Console.WriteLine("Plastic SCM 仓库规格格式不正确，请填写 仓库名@服务器，例如 YourGame@tj_xxx@cloud.cn 或 repo@server:8084。");
                 continue;
             }
 
@@ -624,7 +677,10 @@ internal static class ConfigEditor
 
     private static string PlatformDisplayName(BuildConfig config)
     {
-        return config.IsAndroid ? "Android" : "iOS";
+        if (config.IsAndroid) return "Android";
+        if (config.IsTaptap) return "TapTap";
+        if (config.IsTiktok) return "TikTok";
+        return "iOS";
     }
 
     private static string SecretDisplay(string? value)

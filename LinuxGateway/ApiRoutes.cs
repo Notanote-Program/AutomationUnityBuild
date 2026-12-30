@@ -648,7 +648,7 @@ public static class ApiRoutes
 
         GatewayJobRecord? job = await database.ReadAsync(db => db.Jobs.FirstOrDefault(job => job.Id == jobId));
         if (job is null) return Results.NotFound();
-        if (!CanAccessProject(user, job.ProjectId)) return Results.Forbid();
+        if (!CanAccessProject(user, job.ProjectId)) return ApiDiagnostics.Forbidden(context);
 
         RemoteJobDetails? remote = await TryRefreshJobAsync(database, transportFactory, job);
         return Results.Ok(new { job, remote });
@@ -666,7 +666,7 @@ public static class ApiRoutes
         if (user is null) return Results.Unauthorized();
 
         GatewayJobRecord job = await GetJobAsync(database, jobId);
-        if (!CanAccessProject(user, job.ProjectId)) return Results.Forbid();
+        if (!CanAccessProject(user, job.ProjectId)) return ApiDiagnostics.Forbidden(context);
         GatewayNodeRecord node = await GetNodeAsync(database, job.NodeId);
         INodeTransport transport = transportFactory.Create(node);
         string log = await transport.GetJobLogAsync(node, job.RemoteJobId, Math.Clamp(lines ?? 300, 20, 2000));
@@ -684,7 +684,7 @@ public static class ApiRoutes
         if (user is null) return Results.Unauthorized();
 
         GatewayJobRecord job = await GetJobAsync(database, jobId);
-        if (!CanAccessProject(user, job.ProjectId)) return Results.Forbid();
+        if (!CanAccessProject(user, job.ProjectId)) return ApiDiagnostics.Forbidden(context);
         GatewayNodeRecord node = await GetNodeAsync(database, job.NodeId);
         INodeTransport transport = transportFactory.Create(node);
         return Results.Ok(await transport.ListArtifactsAsync(node, job.RemoteJobId));
@@ -702,7 +702,7 @@ public static class ApiRoutes
         if (user is null) return Results.Unauthorized();
 
         GatewayJobRecord job = await GetJobAsync(database, jobId);
-        if (!CanAccessProject(user, job.ProjectId)) return Results.Forbid();
+        if (!CanAccessProject(user, job.ProjectId)) return ApiDiagnostics.Forbidden(context);
         GatewayNodeRecord node = await GetNodeAsync(database, job.NodeId);
         INodeTransport transport = transportFactory.Create(node);
         (Stream stream, string? fileName) = await transport.DownloadArtifactAsync(node, artifactId);
@@ -971,7 +971,10 @@ public static class ApiRoutes
             return;
         }
 
-        if (!platforms.Contains(buildPlatform, StringComparer.OrdinalIgnoreCase))
+        bool supported = platforms.Contains(buildPlatform, StringComparer.OrdinalIgnoreCase) ||
+            (string.Equals(buildPlatform, GatewayBuildPlatforms.Taptap, StringComparison.OrdinalIgnoreCase) &&
+             platforms.Contains(GatewayBuildPlatforms.Android, StringComparer.OrdinalIgnoreCase));
+        if (!supported)
         {
             throw new InvalidOperationException($"节点 {node.Name} 不支持 {buildPlatform} 打包。");
         }

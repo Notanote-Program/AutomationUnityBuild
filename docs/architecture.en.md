@@ -8,16 +8,18 @@ The tool is organized into the following directories by responsibility:
 
 - `Cli/`: Command entry, command-line argument parsing, shortcut command mapping (`ShortcutCommands`).
 - `ConsoleUi/`: Console interactive UI, including the init wizard, config editor, and input prompts.
-- `Configuration/`: Config models, config file read/write, config file selection, path resolution, sample configs. Supports `ios`, `android`, and `tiktok` platform configs.
+- `Configuration/`: Config models, config file read/write, config file selection, path resolution, sample configs. Supports `ios`, `android`, `taptap`, and `tiktok` platform configs.
 - `Workflow/`: Build pipeline orchestration, run context, runtime config updates, config snapshots.
 - `Services/`: Cross-platform shared business capabilities, including Git sync, environment checks, directory preparation, Unity project validation, and path safety validation.
 - `Modules/Common/`: Shared platform module capabilities, including the platform Pipeline interface, Unity command argument building, Unity log diagnostics, and Unity metadata reading.
 - `Modules/Ios/`: iOS-specific build capabilities, including Unity Xcode project export, Xcode project/workspace location, `xcodebuild archive/export`.
 - `Modules/Android/`: Android-specific build capabilities, including Unity APK/AAB builds, Google Play Publishing API uploads; the `GooglePlay/` subdirectory handles HTTP API, OAuth, and Service Account details.
+- `Modules/Taptap/`: TapTap channel capabilities, including the Android APK build pipeline (`TaptapBuildPipeline`), build service (`TaptapBuildService`), and TapTap developer platform APK upload (`TaptapUploadService`, including HMAC-SHA256 request signing). Independent from iOS/Android/TikTok — does not affect existing flows.
 - `Modules/Tiktok/`: TikTok Mini-Game specific capabilities, including the WebGL build pipeline (`TiktokBuildPipeline`), build service (`TiktokBuildService`), and TikTok Open Platform API upload (`TiktokUploadService`). Completely independent from iOS/Android — does not affect existing flows.
 - `Infrastructure/`: Common infrastructure, including logging (`BuildLogger`), process execution (`ProcessRunner`), path tools (`PathTools`), path safety boundaries (`PathSafety`), and sensitive data redaction. These capabilities are shared by CLI, BuildServer, and DesktopApp.
 - `UnityBuildScripts/Ios/`: iOS Unity Editor build script to copy into the Unity project's `Assets/Editor`.
 - `UnityBuildScripts/Android/`: Android Unity Editor build script to copy into the Unity project's `Assets/Editor`.
+- `UnityBuildScripts/Taptap/`: TapTap APK Unity Editor build script to copy into the Unity project's `Assets/Editor`.
 - `BuildServer/`: Web build platform, including API (`ApiRoutes`), built-in frontend (`wwwroot/`), background worker (`BuildWorkerService`), MCP/Agent entry (`McpEndpoint`), Gateway node API (`GatewayEndpoint`), email notifications (`EmailNotificationService`), storage management (`StorageCleanupService`), artifact scanning (`ArtifactScanner`), maintenance cleanup (`MaintenanceService`), reverse connection (`Reverse/`), and JSON persistence (`Persistence/`).
 - `LinuxGateway/`: Multi-device unified entry, including API (`ApiRoutes`), built-in frontend (`wwwroot/`), node gateway client (`NodeGatewayClient`), node refresh (`NodeRefreshService`), job refresh (`JobRefreshService`), reverse connection management (`Reverse/`), online self-update (`SelfUpdateService`), and JSON persistence (`Persistence/`).
 - `DesktopApp/`: Avalonia UI 11 desktop client, including Views (14 pages), ViewModels (15 view models), Services (`BuildRunner` / `ProfileStore` / `ServerSyncService`), Controls (custom controls), and Styles (style resources). References the main project via `InternalsVisibleTo` + `Compile Remove` to reuse all core logic.
@@ -27,10 +29,11 @@ The tool is organized into the following directories by responsibility:
 
 ### Pipeline Orchestration Separated from Platform Capabilities
 
-`AutomationWorkflow` only orchestrates steps — it does not directly handle Git, Unity, Xcode, Google Play, or TikTok details. When adding platform capabilities, they should be placed in the corresponding `Modules/<Platform>/` directory and called by the workflow; cross-platform capabilities go in `Services/`. Three platform pipelines are currently supported:
+`AutomationWorkflow` only orchestrates steps — it does not directly handle Git, Unity, Xcode, Google Play, or TikTok details. When adding platform capabilities, they should be placed in the corresponding `Modules/<Platform>/` directory and called by the workflow; cross-platform capabilities go in `Services/`. Four platform pipelines are currently supported:
 
 - `IosBuildPipeline` — Git → Unity → Xcode archive/export → ASC upload
 - `AndroidBuildPipeline` — Git → Unity → APK/AAB → Google Play upload
+- `TaptapBuildPipeline` — Git → Unity → Android APK → TapTap developer platform upload
 - `TiktokBuildPipeline` — Git → Unity → WebGL → TikTok Open Platform upload
 
 ### Config Editor Field-Driven

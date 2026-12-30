@@ -75,8 +75,20 @@ string? webRoot = ResolveWebRoot(app.Environment.ContentRootPath);
 if (webRoot is not null)
 {
     var webFileProvider = new PhysicalFileProvider(webRoot);
-    app.MapGet("/", () => Results.File(Path.Combine(webRoot, "index.html"), "text/html; charset=utf-8"));
-    app.UseStaticFiles(new StaticFileOptions { FileProvider = webFileProvider });
+    app.MapGet("/", (HttpContext context) =>
+    {
+        context.Response.Headers.CacheControl = "no-cache";
+        return Results.File(Path.Combine(webRoot, "index.html"), "text/html; charset=utf-8");
+    });
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = webFileProvider,
+        OnPrepareResponse = context =>
+        {
+            // 前端资源必须每次协商，避免 HTML 已更新而 CSS/JS 仍命中旧缓存。
+            context.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    });
     app.Logger.LogInformation("BuildServer static web root: {WebRoot}", webRoot);
 }
 else

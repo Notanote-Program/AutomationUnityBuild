@@ -78,6 +78,10 @@ public static class ApiRoutes
         app.MapPost("/api/project-profiles", CreateProjectProfileAsync);
         app.MapPut("/api/project-profiles/{profileId}", UpdateProjectProfileAsync);
         app.MapDelete("/api/project-profiles/{profileId}", DeleteProjectProfileAsync);
+        app.MapPost("/api/repositories/branches", ListRepositoryBranchesAsync);
+        app.MapPost("/api/project-profiles/detect-workspace", DetectProjectProfileWorkspaceAsync);
+        app.MapPost("/api/filesystem/browse", BrowseFileSystemAsync);
+        app.MapPost("/api/filesystem/create-directory", CreateFileSystemDirectoryAsync);
 
         app.MapGet("/api/certificate-profiles", ListCertificateProfilesAsync);
         app.MapPost("/api/certificate-profiles", CreateCertificateProfileAsync);
@@ -180,7 +184,9 @@ public static class ApiRoutes
                 options.PublicBaseUrl,
                 options.RetentionDays,
                 options.MaxArtifactBytes,
-                ConfigRoot = options.AllowedConfigRoots.FirstOrDefault() ?? ""
+                ConfigRoot = options.AllowedConfigRoots.FirstOrDefault() ?? "",
+                AllowedWorkspaceRoots = options.AllowedWorkspaceRoots,
+                AllowedArtifactsRoots = options.AllowedArtifactsRoots
             }
         });
     }
@@ -1467,6 +1473,231 @@ public static class ApiRoutes
         return Results.Ok(new { deleted, errors });
     }
 
+    // ---- Project Profile Workspace Detection ----
+
+    private static async Task<IResult> DetectProjectProfileWorkspaceAsync(DetectWorkspaceRequest request, HttpContext context, AuthService auth, BuildServerOptions options)
+    {
+        CurrentUser? user = await auth.GetUserAsync(context);
+        if (user is null) return Results.Unauthorized();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
+
+        try
+        {
+            string workspacePath = ValidatePathUnderAllowedRoots(
+                Required(request.WorkspacePath, "工作区目录"),
+                options.AllowedWorkspaceRoots,
+                "工作区目录");
+            DetectedWorkspaceInfo detected = WorkspaceDetectionService.Detect(workspacePath);
+            return Results.Ok(detected);
+        }
+        catch (Exception ex) when (IsClientInputError(ex))
+        {
+            return ApiDiagnostics.ClientError(context, ex);
+        }
+    }
+
+    // ---- Server Filesystem Browser ----
+
+    private static async Task<IResult> BrowseFileSystemAsync(FileSystemBrowseRequest request, HttpContext context, AuthService auth, BuildServerOptions options)
+    {
+        CurrentUser? user = await auth.GetUserAsync(context);
+        if (user is null) return Results.Unauthorized();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
+
+        try
+        {
+            string kind = NormalizeFilesystemKind(request.Kind);
+            List<string> allowedRoots = ResolveFilesystemRoots(kind, options);
+            string? notice = null;
+            string? currentPath = null;
+            if (!string.IsNullOrWhiteSpace(request.Path))
+            {
+                string requested = BuildServerPathSafety.NormalizePath(request.Path.Trim());
+                if (IsUnderAllowedRoots(requested, allowedRoots))
+                {
+                    currentPath = requested;
+                }
+                else
+                {
+                    notice = "输入的路径不在服务端允许目录内，已切换到允许的目录。";
+                }
+            }
+
+            currentPath ??= allowedRoots.FirstOrDefault(Directory.Exists) ?? allowedRoots[0];
+            currentPath = BuildServerPathSafety.NormalizePath(currentPath);
+
+            bool exists = Directory.Exists(currentPath);
+            bool truncated = false;
+            string? error = null;
+            var directories = new List<object>();
+            if (exists)
+            {
+                try
+                {
+                    List<string> children = Directory.EnumerateDirectories(currentPath)
+                        .Where(IsBrowsableDirectory)
+                        .OrderBy(entry => Path.GetFileName(entry), StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                    const int maxDirectories = 500;
+                    if (children.Count > maxDirectories)
+                    {
+                        children = children.Take(maxDirectories).ToList();
+                        truncated = true;
+                    }
+
+                    foreach (string child in children)
+                    {
+                        directories.Add(new { name = Path.GetFileName(child), path = child });
+                    }
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+                {
+                    error = $"无法读取目录：{ex.Message}";
+                }
+            }
+            else
+            {
+                error = File.Exists(currentPath) ? "目标路径是文件，不是目录。" : "目录不存在。";
+            }
+
+            string? parentPath = null;
+            string? candidateParent = Path.GetDirectoryName(currentPath);
+            if (!string.IsNullOrWhiteSpace(candidateParent) &&
+                !string.Equals(candidateParent, currentPath, BuildServerPathSafety.Comparison) &&
+                IsUnderAllowedRoots(candidateParent, allowedRoots))
+            {
+                parentPath = candidateParent;
+            }
+
+            return Results.Ok(new
+            {
+                kind,
+                allowedRoots = allowedRoots.Select(root => new { path = root, exists = Directory.Exists(root) }).ToList(),
+                currentPath,
+                parentPath,
+                exists,
+                directories,
+                truncated,
+                error,
+                notice
+            });
+        }
+        catch (Exception ex) when (IsClientInputError(ex))
+        {
+            return ApiDiagnostics.ClientError(context, ex);
+        }
+    }
+
+    private static async Task<IResult> CreateFileSystemDirectoryAsync(FileSystemCreateDirectoryRequest request, HttpContext context, AuthService auth, BuildServerOptions options)
+    {
+        CurrentUser? user = await auth.GetUserAsync(context);
+        if (user is null) return Results.Unauthorized();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
+
+        try
+        {
+            string kind = NormalizeFilesystemKind(request.Kind);
+            List<string> allowedRoots = ResolveFilesystemRoots(kind, options);
+            string targetPath = ValidatePathUnderAllowedRoots(Required(request.Path, "目录路径"), allowedRoots, "目录路径");
+            if (File.Exists(targetPath))
+            {
+                throw new InvalidOperationException("同名文件已存在，无法创建目录。");
+            }
+
+            bool created = false;
+            if (!Directory.Exists(targetPath))
+            {
+                try
+                {
+                    Directory.CreateDirectory(targetPath);
+                    created = true;
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+                {
+                    throw new InvalidOperationException($"创建目录失败：{ex.Message}");
+                }
+            }
+
+            return Results.Ok(new { kind, path = targetPath, created });
+        }
+        catch (Exception ex) when (IsClientInputError(ex))
+        {
+            return ApiDiagnostics.ClientError(context, ex);
+        }
+    }
+
+    private static string NormalizeFilesystemKind(string? value)
+    {
+        string kind = (value ?? "").Trim().ToLowerInvariant();
+        if (kind is "" or "workspace") return "workspace";
+        if (kind == "artifacts") return "artifacts";
+        throw new InvalidOperationException("不支持的目录类型。");
+    }
+
+    private static List<string> ResolveFilesystemRoots(string kind, BuildServerOptions options)
+    {
+        IReadOnlyList<string> configured = kind == "artifacts" ? options.AllowedArtifactsRoots : options.AllowedWorkspaceRoots;
+        List<string> roots = configured
+            .Where(root => !string.IsNullOrWhiteSpace(root))
+            .Select(root => BuildServerPathSafety.NormalizePath(root))
+            .Distinct(BuildServerPathSafety.Comparer)
+            .ToList();
+        if (roots.Count == 0)
+        {
+            throw new InvalidOperationException("服务端没有配置允许的目录。");
+        }
+
+        return roots;
+    }
+
+    private static bool IsUnderAllowedRoots(string path, IReadOnlyList<string> allowedRoots)
+    {
+        return allowedRoots.Any(root => BuildServerPathSafety.IsSafeSameOrChild(path, root));
+    }
+
+    private static bool IsBrowsableDirectory(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    // ---- Repository Branches ----
+
+    private static async Task<IResult> ListRepositoryBranchesAsync(RepositoryBranchesRequest request, HttpContext context, AuthService auth, BuildServerOptions options)
+    {
+        CurrentUser? user = await auth.GetUserAsync(context);
+        if (user is null) return Results.Unauthorized();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
+
+        try
+        {
+            string repositoryType = NormalizeRepositoryType(request.RepositoryType);
+            string repositoryUrl = ValidateRepositoryUrl(
+                Required(request.RepositoryUrl, RepositoryTypes.IsPlastic(repositoryType) ? "Plastic SCM 仓库规格" : "Git 仓库"),
+                repositoryType,
+                options);
+            RepositoryBranchesResult result = await RepositoryBranchService.ListAsync(repositoryType, repositoryUrl, context.RequestAborted);
+            return Results.Ok(new
+            {
+                repositoryType,
+                repositoryUrl,
+                branches = result.Branches,
+                labels = result.Labels,
+                error = result.Error
+            });
+        }
+        catch (Exception ex) when (IsClientInputError(ex))
+        {
+            return ApiDiagnostics.ClientError(context, ex);
+        }
+    }
+
     // ---- Project Profiles ----
 
     private static async Task<IResult> ListProjectProfilesAsync(HttpContext context, AuthService auth, JsonDatabase database)
@@ -1681,6 +1912,11 @@ public static class ApiRoutes
                     TiktokGameName = request.TiktokGameName ?? "",
                     TiktokApiEndpoint = string.IsNullOrWhiteSpace(request.TiktokApiEndpoint) ? "https://open-api.tiktokglobalshop.com" : request.TiktokApiEndpoint.Trim(),
                     TiktokUploadEnabled = request.TiktokUploadEnabled,
+                    TaptapAppId = request.TaptapAppId ?? "",
+                    TaptapClientId = request.TaptapClientId ?? "",
+                    TaptapServerSecret = request.TaptapServerSecret ?? "",
+                    TaptapApiEndpoint = string.IsNullOrWhiteSpace(request.TaptapApiEndpoint) ? "https://cloud.tapapis.cn" : request.TaptapApiEndpoint.Trim(),
+                    TaptapUploadEnabled = request.TaptapUploadEnabled,
                     CreatedAt = DateTimeOffset.Now
                 };
                 db.CertificateProfiles.Add(profile);
@@ -1728,6 +1964,11 @@ public static class ApiRoutes
                 profile.TiktokGameName = request.TiktokGameName ?? "";
                 profile.TiktokApiEndpoint = string.IsNullOrWhiteSpace(request.TiktokApiEndpoint) ? "https://open-api.tiktokglobalshop.com" : request.TiktokApiEndpoint.Trim();
                 profile.TiktokUploadEnabled = request.TiktokUploadEnabled;
+                profile.TaptapAppId = request.TaptapAppId ?? "";
+                profile.TaptapClientId = request.TaptapClientId ?? "";
+                profile.TaptapServerSecret = request.TaptapServerSecret ?? "";
+                profile.TaptapApiEndpoint = string.IsNullOrWhiteSpace(request.TaptapApiEndpoint) ? "https://cloud.tapapis.cn" : request.TaptapApiEndpoint.Trim();
+                profile.TaptapUploadEnabled = request.TaptapUploadEnabled;
                 AuthService.AddAudit(db, user.Id, user.UserName, "cert-profile.update", "cert-profile", profile.Id, $"更新证书模板 {profile.Name}");
                 return profile;
             });
@@ -2783,6 +3024,10 @@ public static class ApiRoutes
         {
             AddAndroidConfig(json, request);
         }
+        else if (buildPlatform == BuildPlatforms.Taptap)
+        {
+            AddTaptapConfig(json, request);
+        }
         else if (buildPlatform == BuildPlatforms.Tiktok)
         {
             AddTiktokConfig(json, request);
@@ -2941,6 +3186,72 @@ public static class ApiRoutes
         json["tiktokApiEndpoint"] = (request.TiktokApiEndpoint ?? "").Trim();
     }
 
+    private static void AddTaptapConfig(JsonObject json, BuildConfigFileRequest request)
+    {
+        string androidMinSdkVersion = (request.AndroidMinSdkVersion ?? "").Trim();
+        string androidTargetSdkVersion = (request.AndroidTargetSdkVersion ?? "").Trim();
+        string taptapOutputDirectory = (request.TaptapOutputDirectory ?? "").Trim();
+        string taptapApkPath = (request.TaptapApkPath ?? "").Trim();
+        string taptapAppId = (request.TaptapAppId ?? "").Trim();
+        string taptapClientId = (request.TaptapClientId ?? "").Trim();
+        string taptapServerSecret = (request.TaptapServerSecret ?? "").Trim();
+        string taptapApiEndpoint = string.IsNullOrWhiteSpace(request.TaptapApiEndpoint)
+            ? "https://cloud.tapapis.cn"
+            : request.TaptapApiEndpoint.Trim();
+
+        ValidateOptionalInteger(androidMinSdkVersion, "Android Min SDK Version");
+        ValidateOptionalInteger(androidTargetSdkVersion, "Android Target SDK Version");
+
+        if (!string.IsNullOrWhiteSpace(taptapApkPath) &&
+            !taptapApkPath.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("TapTap APK Path 必须以 .apk 结尾。");
+        }
+
+        if (!Uri.TryCreate(taptapApiEndpoint, UriKind.Absolute, out Uri? endpointUri) ||
+            (endpointUri.Scheme != Uri.UriSchemeHttps && endpointUri.Scheme != Uri.UriSchemeHttp))
+        {
+            throw new InvalidOperationException("TapTap API Endpoint 必须是 http/https 绝对地址。");
+        }
+
+        if (request.TaptapUploadEnabled)
+        {
+            if (string.IsNullOrWhiteSpace(taptapAppId))
+            {
+                throw new InvalidOperationException("启用 TapTap 上传时，必须填写 TapTap App ID。");
+            }
+
+            if (!taptapAppId.All(char.IsDigit))
+            {
+                throw new InvalidOperationException("TapTap App ID 必须是 TapTap 商店游戏的数字 ID。");
+            }
+
+            if (string.IsNullOrWhiteSpace(taptapClientId))
+            {
+                throw new InvalidOperationException("启用 TapTap 上传时，必须填写 TapTap Client ID。");
+            }
+
+            if (string.IsNullOrWhiteSpace(taptapServerSecret))
+            {
+                throw new InvalidOperationException("启用 TapTap 上传时，必须填写 TapTap Server Secret。");
+            }
+        }
+
+        json["androidMinSdkVersion"] = androidMinSdkVersion;
+        json["androidTargetSdkVersion"] = androidTargetSdkVersion;
+        json["androidKeystoreName"] = (request.AndroidKeystoreName ?? "").Trim();
+        json["androidKeystorePass"] = request.AndroidKeystorePass ?? "";
+        json["androidKeyaliasName"] = (request.AndroidKeyaliasName ?? "").Trim();
+        json["androidKeyaliasPass"] = request.AndroidKeyaliasPass ?? "";
+        json["taptapOutputDirectory"] = taptapOutputDirectory;
+        json["taptapApkPath"] = taptapApkPath;
+        json["taptapAppId"] = taptapAppId;
+        json["taptapClientId"] = taptapClientId;
+        json["taptapServerSecret"] = taptapServerSecret;
+        json["taptapUploadEnabled"] = request.TaptapUploadEnabled;
+        json["taptapApiEndpoint"] = taptapApiEndpoint;
+    }
+
     private static void EnsureConfigPathUnique(BuildServerDatabase db, string currentConfigId, string projectId, string configPath)
     {
         if (db.Configs.Any(config =>
@@ -3057,7 +3368,7 @@ public static class ApiRoutes
         string buildPlatform = BuildPlatforms.Normalize(value);
         if (!BuildPlatforms.IsKnown(buildPlatform))
         {
-            throw new InvalidOperationException("Build Platform 只能是 ios、android 或 tiktok。");
+            throw new InvalidOperationException("Build Platform 只能是 ios、android、taptap 或 tiktok。");
         }
 
         return buildPlatform;
@@ -3081,6 +3392,7 @@ public static class ApiRoutes
         return buildPlatform switch
         {
             BuildPlatforms.Android => DefaultUnityBuildMethods.Android,
+            BuildPlatforms.Taptap => DefaultUnityBuildMethods.Taptap,
             BuildPlatforms.Tiktok => DefaultUnityBuildMethods.Tiktok,
             _ => DefaultUnityBuildMethods.Ios
         };
@@ -3125,7 +3437,7 @@ public static class ApiRoutes
         if (!PlasticRepositorySpec.TryParse(normalized, out _, out _))
         {
             throw new InvalidOperationException(
-                "Plastic SCM 仓库规格格式不正确，应为 仓库名@服务器，例如 Notanote@tj_xxx@cloud.cn 或 repo@server:8084。");
+                "Plastic SCM 仓库规格格式不正确，应为 仓库名@服务器，例如 YourGame@tj_xxx@cloud.cn 或 repo@server:8084。");
         }
 
         if (options.AllowedRepositoryHosts.Count > 0)

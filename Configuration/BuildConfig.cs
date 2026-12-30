@@ -14,6 +14,7 @@ internal sealed partial class BuildConfig
     public string RepositoryUrl { get; set; } = "";
     public List<string> AllowedRepositoryUrls { get; set; } = [];
     public string PlasticExecutablePath { get; set; } = "";
+    public string LocalChangesPolicy { get; set; } = "";
     public string Branch { get; set; } = "main";
     public string WorkspaceRoot { get; set; } = "~/UnityBuildWorkspace";
     public List<string> AllowedWorkspaceRoots { get; set; } = [];
@@ -146,6 +147,7 @@ internal sealed partial class BuildConfig
             : ConfigValueNormalizer.NormalizeRepositoryUrl(RepositoryUrl ?? "");
         AllowedRepositoryUrls = NormalizeRepositoryList(AllowedRepositoryUrls);
         PlasticExecutablePath = (PlasticExecutablePath ?? "").Trim();
+        LocalChangesPolicy = (LocalChangesPolicy ?? "").Trim().ToLowerInvariant();
         Branch ??= "";
         WorkspaceRoot ??= "";
         AllowedWorkspaceRoots = NormalizePathList(AllowedWorkspaceRoots);
@@ -203,6 +205,14 @@ internal sealed partial class BuildConfig
         TiktokApiEndpoint = string.IsNullOrWhiteSpace(TiktokApiEndpoint)
             ? "https://open-api.tiktokglobalshop.com"
             : TiktokApiEndpoint.Trim();
+        TaptapOutputDirectory ??= "";
+        TaptapApkPath ??= "";
+        TaptapAppId = (TaptapAppId ?? "").Trim();
+        TaptapClientId = (TaptapClientId ?? "").Trim();
+        TaptapServerSecret = (TaptapServerSecret ?? "").Trim();
+        TaptapApiEndpoint = string.IsNullOrWhiteSpace(TaptapApiEndpoint)
+            ? TaptapDefaults.ApiEndpoint
+            : TaptapApiEndpoint.Trim();
     }
 
     private static string NormalizeBuildProfile(string? value)
@@ -250,12 +260,17 @@ internal sealed partial class BuildConfig
     {
         if (!BuildPlatforms.IsKnown(BuildPlatform))
         {
-            throw new InvalidOperationException("配置 buildPlatform 必须是 ios 或 android。");
+            throw new InvalidOperationException("配置 buildPlatform 必须是 ios、android、taptap 或 tiktok。");
         }
 
         if (!RepositoryTypes.IsKnown(RepositoryType))
         {
             throw new InvalidOperationException("配置 repositoryType 只能是 git 或 plastic。");
+        }
+
+        if (LocalChangesPolicy is not ("" or "prompt" or "shelve" or "undo"))
+        {
+            throw new InvalidOperationException("配置 localChangesPolicy 只能是 prompt、shelve、undo 或留空。");
         }
 
         if (string.IsNullOrWhiteSpace(RepositoryUrl))
@@ -267,7 +282,7 @@ internal sealed partial class BuildConfig
             !PlasticRepositorySpec.TryParse(RepositoryUrl, out _, out _))
         {
             throw new InvalidOperationException(
-                "配置 repositoryUrl 是 Plastic SCM / Unity VCS 存储库规格，格式应为 仓库名@服务器，例如 Notanote@tj_xxx@cloud.cn 或 repo@server:8084。");
+                "配置 repositoryUrl 是 Plastic SCM / Unity VCS 存储库规格，格式应为 仓库名@服务器，例如 YourGame@tj_xxx@cloud.cn 或 repo@server:8084。");
         }
 
         if (string.IsNullOrWhiteSpace(Branch))
@@ -367,19 +382,25 @@ internal sealed partial class BuildConfig
         {
             ValidateAndroid();
         }
+        else if (IsTaptap)
+        {
+            ValidateTaptap();
+        }
         else if (IsTiktok)
         {
             ValidateTiktok();
         }
         else if (string.Equals(UnityBuildMethod, DefaultUnityBuildMethods.Android, StringComparison.Ordinal) ||
+                 string.Equals(UnityBuildMethod, DefaultUnityBuildMethods.Taptap, StringComparison.Ordinal) ||
                  string.Equals(UnityBuildMethod, DefaultUnityBuildMethods.Tiktok, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("buildPlatform=ios 时 unityBuildMethod 不能使用 AndroidBuilder 或 TiktokBuilder。");
+            throw new InvalidOperationException("buildPlatform=ios 时 unityBuildMethod 不能使用 AndroidBuilder、TapTapBuilder 或 TiktokBuilder。");
         }
     }
 
     public bool IsIos => string.Equals(BuildPlatform, BuildPlatforms.Ios, StringComparison.OrdinalIgnoreCase);
     public bool IsAndroid => string.Equals(BuildPlatform, BuildPlatforms.Android, StringComparison.OrdinalIgnoreCase);
+    public bool IsTaptap => string.Equals(BuildPlatform, BuildPlatforms.Taptap, StringComparison.OrdinalIgnoreCase);
     public bool IsTiktok => string.Equals(BuildPlatform, BuildPlatforms.Tiktok, StringComparison.OrdinalIgnoreCase);
 
     internal void EnsureValid()

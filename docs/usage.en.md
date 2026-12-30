@@ -1,6 +1,6 @@
 # Usage Guide
 
-This document covers the complete usage paths for AutomationUnityBuildIOS: local CLI, iOS builds, Android builds, TikTok Mini-Game builds, store uploads, DesktopApp desktop client, BuildServer web platform, email notifications, storage management, template management, MCP/Agent entry, and LinuxGateway multi-node scheduling.
+This document covers the complete usage paths for AutomationUnityBuildIOS: local CLI, iOS builds, Android builds, TapTap APK builds, TikTok Mini-Game builds, store uploads, DesktopApp desktop client, BuildServer web platform, email notifications, storage management, template management, MCP/Agent entry, and LinuxGateway multi-node scheduling.
 
 If you are new, we recommend following this order:
 
@@ -20,6 +20,7 @@ If you are new, we recommend following this order:
 | Building iOS packages on your own Mac | CLI | Minimal components, just run `./AutomationUnityBuildIOS 06` |
 | Both iOS + Android automation | CLI or BuildServer | CLI for solo, BuildServer for teams |
 | TikTok Mini-Game WebGL build & upload | CLI | Use shortcut `12` to generate a TikTok config, supports WebGL build with API upload |
+| TapTap Android APK build & upload | CLI | Use shortcut `14` to generate a TapTap config, supports Android APK build with TapTap upload API |
 | Offline config management and builds on Windows | DesktopApp | Native desktop client, full-featured config editing, build execution, artifact browsing |
 | QA/ops need a button-click build workflow | BuildServer | Browser login, submit tasks, view logs, download artifacts |
 | Multiple Mac/Windows build machines | LinuxGateway + BuildServer | LinuxGateway is the unified entry; actual builds run on each node's BuildServer |
@@ -116,6 +117,24 @@ The method it provides:
 
 ```text
 BuildAutomation.AndroidBuilder.Build
+```
+
+TapTap:
+
+```text
+UnityBuildScripts/Taptap/BuildTapTap.cs
+```
+
+Copy to your Unity project:
+
+```text
+Assets/Editor/BuildTapTap.cs
+```
+
+The method it provides:
+
+```text
+BuildAutomation.TapTapBuilder.Build
 ```
 
 After updating AutomationUnityBuildIOS, if these scripts have changed, sync them to your Unity game repository as well.
@@ -289,6 +308,7 @@ Full command:
 | `10` | Select a config and edit its contents |
 | `11` | Generate an Android APK/AAB config template `build-android.json` |
 | `12` | Generate a TikTok Mini-Game config template `build-tiktok.json` |
+| `14` | Generate a TapTap APK config template `build-taptap.json` |
 
 Shortcuts can be followed by additional arguments:
 
@@ -302,14 +322,14 @@ Shortcuts can be followed by additional arguments:
 
 ## Config File Reference
 
-Config files are JSON. See `build-ios.sample.json` for iOS, `build-android.sample.json` for Android, and `build-tiktok.sample.json` for TikTok.
+Config files are JSON. See `build-ios.sample.json` for iOS, `build-android.sample.json` for Android, `build-taptap.sample.json` for TapTap, and `build-tiktok.sample.json` for TikTok.
 
 ### Common Fields
 
 | Field | Description |
 |------|------|
 | `configName` | Display name for the config, shown in selection lists |
-| `buildPlatform` | `ios`, `android`, or `tiktok` |
+| `buildPlatform` | `ios`, `android`, `taptap`, or `tiktok` |
 | `repositoryUrl` | Git clone URL for the Unity game repo, supports HTTPS/SSH |
 | `allowedRepositoryUrls` | Repository whitelist, recommended for production |
 | `branch` | Build branch |
@@ -320,6 +340,7 @@ Config files are JSON. See `build-ios.sample.json` for iOS, `build-android.sampl
 | `unityVersion` | Unity Hub installed version, used to derive the Unity executable path |
 | `unityExecutablePath` | Full path to the Unity executable; takes priority over `unityVersion` |
 | `unityBuildMethod` | Unity Editor static method name |
+| `buildProfile` | Optional Unity 6000+ Build Profile asset path relative to the Unity project (`Assets/...*.asset`). When set, Unity starts with `-activeBuildProfile` and builds using the profile's scene list and platform settings; when empty, the legacy `-buildTarget` + Build Settings scene list flow is used |
 | `artifactsRoot` | Build artifacts root directory |
 | `allowedArtifactsRoots` | Allowed artifact root directories |
 | `productName` | Unity Product Name |
@@ -384,6 +405,20 @@ Never commit certificates, private keys, or long-lived tokens to the repository.
 | `tiktokWebglOutputDirectory` | WebGL output directory, auto-generated if left empty |
 | `tiktokUploadEnabled` | Whether to auto-upload to TikTok Open Platform |
 | `tiktokApiEndpoint` | TikTok Open Platform API URL, defaults to `https://open-api.tiktokglobalshop.com` |
+
+### TapTap Fields
+
+| Field | Description |
+|------|------|
+| `taptapOutputDirectory` | TapTap APK output directory, auto-generated if left empty |
+| `taptapApkPath` | TapTap APK output path (must end with `.apk`), auto-generated if left empty |
+| `taptapAppId` | Numeric TapTap store App ID (the number after `/app/` in the store URL) |
+| `taptapClientId` | TapTap Open Platform Client ID |
+| `taptapServerSecret` | TapTap Open Platform Server Secret, used for upload API request signing |
+| `taptapUploadEnabled` | Whether to upload the APK automatically after building |
+| `taptapApiEndpoint` | TapTap upload API URL, defaults to `https://cloud.tapapis.cn` |
+
+TapTap builds reuse `androidMinSdkVersion`, `androidTargetSdkVersion` and the Android signing fields (`androidKeystoreName` / `androidKeystorePass` / `androidKeyaliasName` / `androidKeyaliasPass`).
 
 ---
 
@@ -565,6 +600,56 @@ TikTok-related code lives in `Modules/Tiktok/`, completely independent from iOS/
 
 ---
 
+## TapTap APK Build
+
+### Basic Pipeline
+
+The TapTap APK build pipeline:
+
+1. Validate config safety boundaries and repository policy (Git or Plastic SCM).
+2. Check the repository client (`git` or `cm`) and Unity.
+3. Create the run directory and log directory.
+4. Write `build-config-snapshot.json`.
+5. Pull or update the Unity repository.
+6. Invoke Unity BatchMode with `BuildAutomation.TapTapBuilder.Build` to build an Android APK (supports Unity 6000+ Build Profile via `buildProfile`).
+7. Optionally upload the APK to TapTap using the official APK upload API.
+
+TapTap builds do not require Xcode; `--skip-xcode` is ignored.
+
+### Generate Config
+
+```bash
+./AutomationUnityBuildIOS 14
+```
+
+Equivalent full command:
+
+```bash
+./AutomationUnityBuildIOS init-config --config build-taptap.json --template --platform taptap
+```
+
+### Config Example
+
+```json
+{
+  "buildPlatform": "taptap",
+  "unityBuildMethod": "BuildAutomation.TapTapBuilder.Build",
+  "buildProfile": "Assets/Settings/Build Profiles/AndroidTapTapRelease.asset",
+  "taptapAppId": "187168",
+  "taptapClientId": "your-client-id",
+  "taptapServerSecret": "your-server-secret",
+  "taptapUploadEnabled": true
+}
+```
+
+### Upload Flow
+
+When `taptapUploadEnabled=true`, the tool first calls `GET /apk/v1/upload-params` on `taptapApiEndpoint` with `X-Tap-Ts`, `X-Tap-Nonce` and `X-Tap-Sign` (`HMAC-SHA256` over the method, path with query, sorted `X-Tap-*` headers and body, Base64-encoded with `taptapServerSecret`), then uploads the APK to the returned URL with the returned method and headers. After uploading, you still need to submit the APK for review in the TapTap developer console.
+
+TapTap-related code lives in `Modules/Taptap/`, independent from iOS/Android/TikTok; existing platform flows are unchanged.
+
+---
+
 ## Desktop Client
 
 DesktopApp is a native Windows desktop client built on Avalonia UI 11 + .NET 8, reusing all core logic from the main project (AutomationWorkflow / BuildConfig / ConfigFileSelector / SampleFiles). It integrates CLI, BuildServer, and template management capabilities into a single desktop application with full offline support.
@@ -573,7 +658,7 @@ DesktopApp is a native Windows desktop client built on Avalonia UI 11 + .NET 8, 
 
 | Page | Features |
 |------|----------|
-| **Config Management** | Full-field editing for iOS/Android/TikTok, auto-sync config file names, one-click template population |
+| **Config Management** | Full-field editing for iOS/Android/TapTap/TikTok, auto-sync config file names, one-click template population |
 | **Build Task** | Real-time log tail, elapsed timer, clear logs, auto-scroll |
 | **Environment Check** | Verify Unity, Git, Xcode, and other environment dependencies |
 | **Artifact Browser** | File list, selection, double-click to open, file preview |
@@ -582,7 +667,7 @@ DesktopApp is a native Windows desktop client built on Avalonia UI 11 + .NET 8, 
 | **Project Profile** | ProjectProfile template, manages repo/workspace directories |
 | **Unity Profile** | UnityProfile template, manages Unity version/path/BuildMethod/ProductName/BundleID |
 | **Signing Profile** | SigningProfile template, manages iOS TeamID/ExportMethod/SigningStyle/Android Keystore |
-| **Certificate Profile** | CertificateProfile template, manages ASC API Key/Google Play/TikTok Token |
+| **Certificate Profile** | CertificateProfile template, manages ASC API Key/Google Play/TapTap/TikTok Token |
 | **Server Sync** | Connect to BuildServer REST API, bidirectional sync of templates and config files |
 | **BuildServer Manager** | Auto-detect or manually select BuildServer.exe path, one-click start/stop, health check |
 | **Data Management** | Export data types as JSON, import JSON with ID-based deduplication merge |
@@ -617,7 +702,7 @@ DesktopApp provides four types of configuration templates, stored in the `profil
 | Project Profile | `projects.json` | Repository URL, workspace dir, artifacts dir, etc. |
 | Unity Profile | `unity-profiles.json` | Unity version, path, BuildMethod, ProductName, BundleID |
 | Signing Profile | `signing-profiles.json` | iOS TeamID, ExportMethod, SigningStyle, Android Keystore |
-| Certificate Profile | `certificates.json` | ASC API Key, Google Play Service Account, TikTok Token |
+| Certificate Profile | `certificates.json` | ASC API Key, Google Play Service Account, TapTap Client ID/Server Secret, TikTok Token |
 
 At the top of the config management edit form, there are four template selectors. Pick one from each and click "Apply" to populate the corresponding fields in one click. After applying a template, the populated field sections are automatically hidden to reduce clutter.
 

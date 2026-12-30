@@ -173,7 +173,7 @@ public static class GatewayEndpoint
         BuildJobRecord? job = await database.ReadAsync(db => db.Jobs.FirstOrDefault(job => job.Id == artifact.JobId));
         if (job is null || !IsAllowedArtifactPath(artifact.Path, job, options))
         {
-            return Results.Forbid();
+            return ApiDiagnostics.Forbidden(context);
         }
 
         if (File.Exists(artifact.Path))

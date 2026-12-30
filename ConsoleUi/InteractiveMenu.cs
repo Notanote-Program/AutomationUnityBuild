@@ -18,6 +18,7 @@ internal static class InteractiveMenu
             Console.WriteLine("  10. 选择配置并修改配置内容");
             Console.WriteLine("  11. 生成 Android 配置模板");
             Console.WriteLine("  12. 生成 TikTok 配置模板");
+            Console.WriteLine("  14. 生成 TapTap 配置模板");
             Console.WriteLine("  99. 手动输入完整命令");
             Console.WriteLine("  0. 退出");
             Console.Write("> ");

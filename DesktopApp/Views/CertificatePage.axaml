@@ -55,6 +55,7 @@
               <ComboBox SelectedItem="{Binding EditProfile.Platform}">
                 <x:String>ios</x:String>
                 <x:String>android</x:String>
+                <x:String>taptap</x:String>
                 <x:String>tiktok</x:String>
                 <x:String>all</x:String>
               </ComboBox>
@@ -136,6 +137,32 @@
               </StackPanel>
             </Grid>
             <CheckBox Content="上传 Google Play" IsChecked="{Binding EditProfile.GooglePlayUploadEnabled}" />
+          </StackPanel>
+
+          <!-- TapTap fields -->
+          <StackPanel Spacing="6">
+            <TextBlock Text="TapTap 上传配置" FontWeight="Bold" Foreground="#0D9488" />
+            <Grid ColumnDefinitions="*,*" Margin="0">
+              <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                <TextBlock Classes="FieldLabel" Text="TapTap App ID" />
+                <TextBox Text="{Binding EditProfile.TaptapAppId}" Watermark="商店链接 /app/ 后的数字 ID" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                <TextBlock Classes="FieldLabel" Text="Client ID" />
+                <TextBox Text="{Binding EditProfile.TaptapClientId}" />
+              </StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="*,*" Margin="0">
+              <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                <TextBlock Classes="FieldLabel" Text="Server Secret" />
+                <TextBox Text="{Binding EditProfile.TaptapServerSecret}" PasswordChar="*" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                <TextBlock Classes="FieldLabel" Text="API 端点" />
+                <TextBox Text="{Binding EditProfile.TaptapApiEndpoint}" Watermark="https://cloud.tapapis.cn" />
+              </StackPanel>
+            </Grid>
+            <CheckBox Content="上传 TapTap" IsChecked="{Binding EditProfile.TaptapUploadEnabled}" />
           </StackPanel>
 
           <!-- TikTok fields -->

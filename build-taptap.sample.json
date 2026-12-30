@@ -1,0 +1,54 @@
+{
+  "configName": "taptap-release",
+  "buildPlatform": "taptap",
+  "repositoryUrl": "git@github.com:your-org/your-unity-game.git",
+  "allowedRepositoryUrls": [
+    "git@github.com:your-org/your-unity-game.git"
+  ],
+  "branch": "main",
+  "workspaceRoot": "~/UnityBuildWorkspace",
+  "allowedWorkspaceRoots": [
+    "~/UnityBuildWorkspace"
+  ],
+  "projectDirectoryName": "YourUnityGame",
+  "unityProjectRelativePath": ".",
+
+  "unityVersion": "6000.0.0f1",
+  "unityExecutablePath": "",
+  "unityBuildMethod": "BuildAutomation.TapTapBuilder.Build",
+  "buildProfile": "",
+
+  "artifactsRoot": "~/UnityBuildArtifacts/YourUnityGame-TapTap",
+  "allowedArtifactsRoots": [
+    "~/UnityBuildArtifacts/YourUnityGame-TapTap"
+  ],
+  "logsDirectory": "",
+
+  "bundleIdentifier": "com.company.game",
+  "productName": "Your Game",
+  "bundleVersion": "1.0.0",
+  "syncBundleVersionFromUnity": true,
+  "buildNumber": "1",
+  "autoIncrementBuildNumber": true,
+
+  "androidMinSdkVersion": "",
+  "androidTargetSdkVersion": "",
+  "androidKeystoreName": "",
+  "androidKeystorePass": "",
+  "androidKeyaliasName": "",
+  "androidKeyaliasPass": "",
+
+  "taptapOutputDirectory": "",
+  "taptapApkPath": "",
+  "taptapAppId": "",
+  "taptapClientId": "",
+  "taptapServerSecret": "",
+  "taptapUploadEnabled": false,
+  "taptapApiEndpoint": "https://cloud.tapapis.cn",
+
+  "resetRepository": true,
+  "preserveUnityLibraryOnReset": true,
+  "saveConfigSnapshot": true,
+
+  "environment": {}
+}

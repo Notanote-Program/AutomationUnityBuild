@@ -67,6 +67,15 @@ public class ConfigItem : ViewModelBase
     public bool TiktokUploadEnabled { get; set; }
     public string TiktokApiEndpoint { get; set; } = "";
 
+    // TapTap fields
+    public string TaptapOutputDirectory { get; set; } = "";
+    public string TaptapApkPath { get; set; } = "";
+    public string TaptapAppId { get; set; } = "";
+    public string TaptapClientId { get; set; } = "";
+    public string TaptapServerSecret { get; set; } = "";
+    public bool TaptapUploadEnabled { get; set; }
+    public string TaptapApiEndpoint { get; set; } = "";
+
     public string DisplayText => $"{DisplayName} ({DisplayPath})";
 }
 
@@ -129,6 +138,7 @@ public class ConfigPageViewModel : ViewModelBase
     {
         Raise(nameof(IsEditIos));
         Raise(nameof(IsEditAndroid));
+        Raise(nameof(IsEditTaptap));
         Raise(nameof(IsEditTiktok));
     }
 
@@ -162,6 +172,7 @@ public class ConfigPageViewModel : ViewModelBase
 
     public bool IsEditIos => string.Equals(EditConfig.Platform, "ios", StringComparison.OrdinalIgnoreCase);
     public bool IsEditAndroid => string.Equals(EditConfig.Platform, "android", StringComparison.OrdinalIgnoreCase);
+    public bool IsEditTaptap => string.Equals(EditConfig.Platform, "taptap", StringComparison.OrdinalIgnoreCase);
     public bool IsEditTiktok => string.Equals(EditConfig.Platform, "tiktok", StringComparison.OrdinalIgnoreCase);
 
     // 模板应用后隐藏对应字段区域
@@ -372,6 +383,12 @@ public class ConfigPageViewModel : ViewModelBase
         if (!string.IsNullOrEmpty(c.TiktokGameName)) EditConfig.TiktokGameName = c.TiktokGameName;
         if (!string.IsNullOrEmpty(c.TiktokApiEndpoint)) EditConfig.TiktokApiEndpoint = c.TiktokApiEndpoint;
         EditConfig.TiktokUploadEnabled = c.TiktokUploadEnabled;
+        // TapTap — 始终填充
+        if (!string.IsNullOrEmpty(c.TaptapAppId)) EditConfig.TaptapAppId = c.TaptapAppId;
+        if (!string.IsNullOrEmpty(c.TaptapClientId)) EditConfig.TaptapClientId = c.TaptapClientId;
+        if (!string.IsNullOrEmpty(c.TaptapServerSecret)) EditConfig.TaptapServerSecret = c.TaptapServerSecret;
+        if (!string.IsNullOrEmpty(c.TaptapApiEndpoint)) EditConfig.TaptapApiEndpoint = c.TaptapApiEndpoint;
+        EditConfig.TaptapUploadEnabled = c.TaptapUploadEnabled;
         HasCertApplied = true;
         Raise(nameof(ShowCertFields));
         StatusMessage = $"✅ 已从证书模板「{c.Name}」填充，证书字段已折叠。";
@@ -457,6 +474,14 @@ public class ConfigPageViewModel : ViewModelBase
             item.TiktokWebglOutputDirectory = GetString(root, "tiktokWebglOutputDirectory");
             item.TiktokUploadEnabled = GetBool(root, "tiktokUploadEnabled");
             item.TiktokApiEndpoint = GetString(root, "tiktokApiEndpoint");
+            // TapTap
+            item.TaptapOutputDirectory = GetString(root, "taptapOutputDirectory");
+            item.TaptapApkPath = GetString(root, "taptapApkPath");
+            item.TaptapAppId = GetString(root, "taptapAppId");
+            item.TaptapClientId = GetString(root, "taptapClientId");
+            item.TaptapServerSecret = GetString(root, "taptapServerSecret");
+            item.TaptapUploadEnabled = GetBool(root, "taptapUploadEnabled");
+            item.TaptapApiEndpoint = GetString(root, "taptapApiEndpoint");
         }
         catch { }
     }
@@ -482,12 +507,14 @@ public class ConfigPageViewModel : ViewModelBase
             string fileName = platform switch
             {
                 "android" => "build-android.json",
+                "taptap" => "build-taptap.json",
                 "tiktok" => "build-tiktok.json",
                 _ => "build-ios.json"
             };
             string template = platform switch
             {
                 "android" => SampleFiles.BuildAndroidConfigJson,
+                "taptap" => SampleFiles.BuildTaptapConfigJson,
                 "tiktok" => SampleFiles.BuildTiktokConfigJson,
                 _ => SampleFiles.BuildIosConfigJson
             };
@@ -530,6 +557,7 @@ public class ConfigPageViewModel : ViewModelBase
                 ["unityExecutablePath"] = EditConfig.UnityExecutablePath ?? "",
                 ["unityBuildMethod"] = string.IsNullOrWhiteSpace(EditConfig.UnityBuildMethod)
                     ? (EditConfig.Platform == "android" ? DefaultUnityBuildMethods.Android
+                      : EditConfig.Platform == "taptap" ? DefaultUnityBuildMethods.Taptap
                       : EditConfig.Platform == "tiktok" ? DefaultUnityBuildMethods.Tiktok
                       : DefaultUnityBuildMethods.Ios)
                     : EditConfig.UnityBuildMethod,
@@ -592,6 +620,24 @@ public class ConfigPageViewModel : ViewModelBase
                 json["tiktokApiEndpoint"] = string.IsNullOrWhiteSpace(EditConfig.TiktokApiEndpoint)
                     ? "https://open-api.tiktokglobalshop.com"
                     : EditConfig.TiktokApiEndpoint;
+            }
+            else if (EditConfig.Platform == "taptap")
+            {
+                json["androidMinSdkVersion"] = "";
+                json["androidTargetSdkVersion"] = "";
+                json["androidKeystoreName"] = EditConfig.AndroidKeystoreName ?? "";
+                json["androidKeystorePass"] = EditConfig.AndroidKeystorePass ?? "";
+                json["androidKeyaliasName"] = EditConfig.AndroidKeyaliasName ?? "";
+                json["androidKeyaliasPass"] = EditConfig.AndroidKeyaliasPass ?? "";
+                json["taptapOutputDirectory"] = EditConfig.TaptapOutputDirectory ?? "";
+                json["taptapApkPath"] = EditConfig.TaptapApkPath ?? "";
+                json["taptapAppId"] = EditConfig.TaptapAppId ?? "";
+                json["taptapClientId"] = EditConfig.TaptapClientId ?? "";
+                json["taptapServerSecret"] = EditConfig.TaptapServerSecret ?? "";
+                json["taptapUploadEnabled"] = EditConfig.TaptapUploadEnabled;
+                json["taptapApiEndpoint"] = string.IsNullOrWhiteSpace(EditConfig.TaptapApiEndpoint)
+                    ? "https://cloud.tapapis.cn"
+                    : EditConfig.TaptapApiEndpoint;
             }
 
             string jsonStr = json.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
@@ -777,6 +823,13 @@ public class ConfigPageViewModel : ViewModelBase
             TiktokWebglOutputDirectory = src.TiktokWebglOutputDirectory,
             TiktokUploadEnabled = src.TiktokUploadEnabled,
             TiktokApiEndpoint = src.TiktokApiEndpoint,
+            TaptapOutputDirectory = src.TaptapOutputDirectory,
+            TaptapApkPath = src.TaptapApkPath,
+            TaptapAppId = src.TaptapAppId,
+            TaptapClientId = src.TaptapClientId,
+            TaptapServerSecret = src.TaptapServerSecret,
+            TaptapUploadEnabled = src.TaptapUploadEnabled,
+            TaptapApiEndpoint = src.TaptapApiEndpoint,
             RawJson = src.RawJson
         };
     }

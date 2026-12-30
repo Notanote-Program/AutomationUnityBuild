@@ -83,7 +83,7 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
             string jobRoot = Path.Combine(options.DataRoot, "jobs", jobId);
             Directory.CreateDirectory(jobRoot);
             string materializedConfigPath = Path.Combine(jobRoot, "build-config.json");
-            MaterializeConfig(project, config, materializedConfigPath, branch, buildNumber);
+            MaterializeConfig(project, config, materializedConfigPath, branch, buildNumber, source);
 
             var job = new BuildJobRecord
             {
@@ -214,7 +214,7 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
                branch.EndsWith(parts[1], StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void MaterializeConfig(ProjectRecord project, BuildConfigRecord config, string targetPath, string branch, string buildNumber)
+    private static void MaterializeConfig(ProjectRecord project, BuildConfigRecord config, string targetPath, string branch, string buildNumber, string source)
     {
         string fullSourcePath = ExpandPath(config.ConfigPath);
         JsonObject json = JsonNode.Parse(File.ReadAllText(fullSourcePath))?.AsObject()
@@ -223,6 +223,7 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
         json["configName"] = config.Name;
         json["buildPlatform"] = string.IsNullOrWhiteSpace(config.BuildPlatform) ? BuildPlatforms.Ios : config.BuildPlatform;
         json["repositoryType"] = RepositoryTypes.Normalize(project.RepositoryType);
+        json["localChangesPolicy"] = ResolveLocalChangesPolicy(source);
         json["repositoryUrl"] = project.RepositoryUrl;
         json["allowedRepositoryUrls"] = new JsonArray(project.RepositoryUrl);
         json["branch"] = branch;
@@ -271,6 +272,12 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
             {
             }
         }
+    }
+
+    // 手动任务（Web 页面点击）检测到本地改动时停止并提示处理；自动化任务（MCP / Gateway）自动搁置为 shelveset 后继续。
+    private static string ResolveLocalChangesPolicy(string source)
+    {
+        return string.Equals(source, BuildSources.Web, StringComparison.OrdinalIgnoreCase) ? "prompt" : "shelve";
     }
 
     private static bool IsProjectAllowed(CurrentUser user, string projectId)

@@ -21,7 +21,7 @@
         <StackPanel Spacing="8">
           <TextBlock Text="配置文件" FontWeight="Bold" />
           <TextBlock Text="配置文件是 JSON 格式，位于当前工作目录或 configs/ 子目录下。" FontSize="13" Foreground="#475569" />
-          <TextBlock Text="支持三种平台：iOS、Android、TikTok 小游戏。" FontSize="13" Foreground="#475569" />
+          <TextBlock Text="支持四种平台：iOS、Android、TapTap、TikTok 小游戏。" FontSize="13" Foreground="#475569" />
           <TextBlock Text="可以在「配置管理」页面新建模板，或手动编辑 JSON。" FontSize="13" Foreground="#475569" />
         </StackPanel>
       </Border>
@@ -43,7 +43,7 @@
           <TextBlock Text="• 先用 dry-run 看路径和参数是否正确" FontSize="13" />
           <TextBlock Text="• 失败时看日志输出中的错误信息" FontSize="13" />
           <TextBlock Text="• iOS 打包必须在 Mac 上执行" FontSize="13" />
-          <TextBlock Text="• Android/TikTok 在 Windows 和 Mac 上都可以" FontSize="13" />
+          <TextBlock Text="• Android/TapTap/TikTok 在 Windows 和 Mac 上都可以" FontSize="13" />
         </StackPanel>
       </Border>
 

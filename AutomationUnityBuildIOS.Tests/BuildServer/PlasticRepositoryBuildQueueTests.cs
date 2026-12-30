@@ -9,8 +9,10 @@ namespace AutomationUnityBuildIOS.Tests.BuildServer;
 
 public sealed class PlasticRepositoryBuildQueueTests
 {
-    [Fact]
-    public async Task EnqueueAsync_MaterializesPlasticRepositoryConfig()
+    [Theory]
+    [InlineData(BuildSources.Web, "prompt")]
+    [InlineData(BuildSources.Gateway, "shelve")]
+    public async Task EnqueueAsync_MaterializesPlasticRepositoryConfig(string source, string expectedLocalChangesPolicy)
     {
         string root = Path.Combine(Path.GetTempPath(), $"build-queue-plastic-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
@@ -29,13 +31,13 @@ public sealed class PlasticRepositoryBuildQueueTests
             };
             var database = new JsonDatabase(options);
             await database.InitializeAsync();
-            const string plasticSpec = "Notanote@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn";
+            const string plasticSpec = "YourGame@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn";
             await database.UpdateAsync(db =>
             {
                 db.Projects.Add(new ProjectRecord
                 {
                     Id = "project-plastic",
-                    Name = "Notanote",
+                    Name = "YourGame",
                     RepositoryType = RepositoryTypes.Plastic,
                     RepositoryUrl = plasticSpec,
                     DefaultBranch = "/main/Release 3.X/Patch",
@@ -69,9 +71,10 @@ public sealed class PlasticRepositoryBuildQueueTests
                 ClientRequestId: null,
                 Notes: null);
 
-            BuildJobRecord job = await queue.EnqueueAsync(request, user, BuildSources.Web);
+            BuildJobRecord job = await queue.EnqueueAsync(request, user, source);
 
             JsonObject materialized = JsonNode.Parse(await File.ReadAllTextAsync(job.MaterializedConfigPath))!.AsObject();
+            Assert.Equal(expectedLocalChangesPolicy, materialized["localChangesPolicy"]!.GetValue<string>());
             Assert.Equal(RepositoryTypes.Plastic, materialized["repositoryType"]!.GetValue<string>());
             Assert.Equal(plasticSpec, materialized["repositoryUrl"]!.GetValue<string>());
             Assert.Equal(plasticSpec, materialized["allowedRepositoryUrls"]!.AsArray()[0]!.GetValue<string>());

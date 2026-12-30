@@ -15,7 +15,7 @@ public class CertificateProfile : ViewModelBase
 
     private string _platform = "ios";
     /// <summary>
-    /// 适用平台: ios / android / tiktok / all
+    /// 适用平台: ios / android / taptap / tiktok / all
     /// </summary>
     public string Platform
     {
@@ -166,11 +166,49 @@ public class CertificateProfile : ViewModelBase
         set => Set(ref _tiktokUploadEnabled, value);
     }
 
+    // ---- TapTap ----
+    private string _taptapAppId = "";
+    public string TaptapAppId
+    {
+        get => _taptapAppId;
+        set => Set(ref _taptapAppId, value);
+    }
+
+    private string _taptapClientId = "";
+    public string TaptapClientId
+    {
+        get => _taptapClientId;
+        set => Set(ref _taptapClientId, value);
+    }
+
+    private string _taptapServerSecret = "";
+    public string TaptapServerSecret
+    {
+        get => _taptapServerSecret;
+        set => Set(ref _taptapServerSecret, value);
+    }
+
+    private string _taptapApiEndpoint = "https://cloud.tapapis.cn";
+    public string TaptapApiEndpoint
+    {
+        get => _taptapApiEndpoint;
+        set => Set(ref _taptapApiEndpoint, value);
+    }
+
+    private bool _taptapUploadEnabled;
+    public bool TaptapUploadEnabled
+    {
+        get => _taptapUploadEnabled;
+        set => Set(ref _taptapUploadEnabled, value);
+    }
+
     // ---- Helper flags ----
     public bool IsIos => string.Equals(Platform, "ios", StringComparison.OrdinalIgnoreCase)
                       || string.Equals(Platform, "all", StringComparison.OrdinalIgnoreCase);
     public bool IsAndroid => string.Equals(Platform, "android", StringComparison.OrdinalIgnoreCase)
                           || string.Equals(Platform, "all", StringComparison.OrdinalIgnoreCase);
+    public bool IsTaptap => string.Equals(Platform, "taptap", StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(Platform, "all", StringComparison.OrdinalIgnoreCase);
     public bool IsTiktok => string.Equals(Platform, "tiktok", StringComparison.OrdinalIgnoreCase)
                          || string.Equals(Platform, "all", StringComparison.OrdinalIgnoreCase);
 
@@ -200,7 +238,12 @@ public class CertificateProfile : ViewModelBase
             TiktokAccessToken = TiktokAccessToken,
             TiktokGameName = TiktokGameName,
             TiktokApiEndpoint = TiktokApiEndpoint,
-            TiktokUploadEnabled = TiktokUploadEnabled
+            TiktokUploadEnabled = TiktokUploadEnabled,
+            TaptapAppId = TaptapAppId,
+            TaptapClientId = TaptapClientId,
+            TaptapServerSecret = TaptapServerSecret,
+            TaptapApiEndpoint = TaptapApiEndpoint,
+            TaptapUploadEnabled = TaptapUploadEnabled
         };
     }
 

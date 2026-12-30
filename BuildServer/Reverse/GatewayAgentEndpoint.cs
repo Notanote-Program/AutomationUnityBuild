@@ -29,7 +29,7 @@ public static class GatewayAgentEndpoint
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.IsAdmin(user)) return Results.Forbid();
+        if (!AuthService.IsAdmin(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -49,7 +49,7 @@ public static class GatewayAgentEndpoint
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.IsAdmin(user)) return Results.Forbid();
+        if (!AuthService.IsAdmin(user)) return ApiDiagnostics.Forbidden(context);
 
         await agent.DisconnectAsync();
         return Results.Ok(new { ok = true, status = agent.GetStatus() });
@@ -81,7 +81,7 @@ public static class GatewayAgentEndpoint
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.IsAdmin(user)) return Results.Forbid();
+        if (!AuthService.IsAdmin(user)) return ApiDiagnostics.Forbidden(context);
 
         await credentialStore.UpdateAutoConnectAsync(request.AutoConnect);
         return Results.Ok(new { ok = true });

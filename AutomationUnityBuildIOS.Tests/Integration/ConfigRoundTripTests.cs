@@ -22,6 +22,7 @@ public class ConfigRoundTripTests
                 ProjectDirectoryName = "game",
                 UnityProjectRelativePath = ".",
                 UnityVersion = "2022.3.62f2c1",
+                BuildProfile = "Assets/Settings/Build Profiles/iOS Release.asset",
                 BundleIdentifier = "com.company.game",
                 ProductName = "Game",
                 BundleVersion = "1.0.0",
@@ -44,6 +45,7 @@ public class ConfigRoundTripTests
             Assert.Equal(original.Branch, loaded.Branch);
             Assert.Equal(original.BundleIdentifier, loaded.BundleIdentifier);
             Assert.Equal(original.ProductName, loaded.ProductName);
+            Assert.Equal(original.BuildProfile, loaded.BuildProfile);
             Assert.Equal(original.BundleVersion, loaded.BundleVersion);
             Assert.Equal(original.BuildNumber, loaded.BuildNumber);
             Assert.Equal(original.TeamId, loaded.TeamId);

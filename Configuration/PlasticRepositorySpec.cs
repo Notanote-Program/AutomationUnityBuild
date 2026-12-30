@@ -5,7 +5,7 @@ namespace AutomationUnityBuildIOS;
 
 /// <summary>
 /// Unity VCS / Plastic SCM（含团结 DevOps 云端 Plastic 仓库）的仓库规格、分支引用与工作区选择器解析。
-/// 仓库规格格式：仓库名@服务器，例如 Notanote@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn 或 repo@server:8084。
+/// 仓库规格格式：仓库名@服务器，例如 YourGame@tj_xxx@cloud.cn 或 repo@server:8084。
 /// 同时被 BuildServer 通过 csproj Link 方式复用，保持独立、不依赖其它类型。
 /// </summary>
 internal static class PlasticRepositorySpec
@@ -90,7 +90,7 @@ internal static class PlasticRepositorySpec
         return TryParse(value, out _, out string server) ? HostFromServerPart(server) : "";
     }
 
-    /// <summary>从仓库规格推断工作区目录名，例如 Notanote@tj_xxx@cloud.cn → Notanote。</summary>
+    /// <summary>从仓库规格推断工作区目录名，例如 YourGame@tj_xxx@cloud.cn → YourGame。</summary>
     public static string DeriveDirectoryName(string? value)
     {
         string normalized = Normalize(value);

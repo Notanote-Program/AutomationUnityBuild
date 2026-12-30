@@ -217,12 +217,12 @@ public static class BuildServerEnvironment
 
         if (OperatingSystem.IsMacOS())
         {
-            return [BuildPlatforms.Ios, BuildPlatforms.Android];
+            return [BuildPlatforms.Ios, BuildPlatforms.Android, BuildPlatforms.Taptap];
         }
 
         if (OperatingSystem.IsWindows())
         {
-            return [BuildPlatforms.Android];
+            return [BuildPlatforms.Android, BuildPlatforms.Taptap];
         }
 
         return [];

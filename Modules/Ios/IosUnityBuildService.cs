@@ -21,6 +21,7 @@ internal sealed class IosUnityBuildService(BuildRunContext context, XcodeProject
         UnityCommandBuilder.AddPair(args, "-customBuildPath", _paths.XcodeOutputDirectory);
         UnityCommandBuilder.AddBundleVersionArgs(args, _config, _logger);
         UnityCommandBuilder.AddCommonPlayerArgs(args, _config);
+        UnityCommandBuilder.AddBuildProfileArgs(args, _config, _logger);
         UnityCommandBuilder.AddPair(args, "-customAppleTeamId", _config.TeamId);
         UnityCommandBuilder.AddPair(args, "-customIosDeploymentTarget", _config.IosDeploymentTarget);
         UnityCommandBuilder.AddMetadataPath(args, _paths);

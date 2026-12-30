@@ -17,6 +17,7 @@ public partial class ConfigPage : UserControl
     private void Refresh_Click(object? sender, RoutedEventArgs e) => VM.RefreshConfigs();
     private void CreateIos_Click(object? sender, RoutedEventArgs e) => VM.StartNew("ios");
     private void CreateAndroid_Click(object? sender, RoutedEventArgs e) => VM.StartNew("android");
+    private void CreateTaptap_Click(object? sender, RoutedEventArgs e) => VM.StartNew("taptap");
     private void CreateTiktok_Click(object? sender, RoutedEventArgs e) => VM.StartNew("tiktok");
     private void OpenDir_Click(object? sender, RoutedEventArgs e) => VM.OpenConfigDirectory();
     private async void ImportConfig_Click(object? sender, RoutedEventArgs e) => await VM.ImportConfigAsync();

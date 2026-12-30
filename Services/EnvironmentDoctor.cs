@@ -94,11 +94,20 @@ internal sealed class EnvironmentDoctor(BuildRunContext context)
                 _logger.Info($"Google Play Service Account JSON: {serviceAccountPath}");
             }
         }
+
+        if (_config.IsTaptap)
+        {
+            _logger.Info("TapTap 打包不需要 Xcode。");
+            _logger.Info($"TapTap 上传: {(_config.TaptapUploadEnabled ? $"启用 appId={_config.TaptapAppId}" : "关闭")}");
+        }
     }
 
     private async Task CheckPlasticClientAsync()
     {
-        if (!PlasticClientLocator.TryLocate(_config, out string cmExecutable, out string error))
+        string? configuredCmPath = string.IsNullOrWhiteSpace(_config.PlasticExecutablePath)
+            ? null
+            : _config.ResolveConfiguredPath(_config.PlasticExecutablePath);
+        if (!PlasticClientLocator.TryLocate(configuredCmPath, out string cmExecutable, out string error))
         {
             if (!_options.DryRun)
             {

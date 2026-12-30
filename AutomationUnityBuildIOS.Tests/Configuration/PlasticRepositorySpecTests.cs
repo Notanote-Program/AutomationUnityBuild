@@ -4,7 +4,7 @@ namespace AutomationUnityBuildIOS.Tests;
 
 public class PlasticRepositorySpecTests
 {
-    private const string TuanjieSpec = "Notanote@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn";
+    private const string TuanjieSpec = "YourGame@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn";
 
     [Fact]
     public void Normalize_StripsRepPrefixQuotesAndTrailingSlash()
@@ -18,7 +18,7 @@ public class PlasticRepositorySpecTests
         bool parsed = PlasticRepositorySpec.TryParse(TuanjieSpec, out string repository, out string server);
 
         Assert.True(parsed);
-        Assert.Equal("Notanote", repository);
+        Assert.Equal("YourGame", repository);
         Assert.Equal("tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn", server);
     }
 
@@ -40,12 +40,12 @@ public class PlasticRepositorySpecTests
 
     [Theory]
     [InlineData("")]
-    [InlineData("Notanote")]
+    [InlineData("YourGame")]
     [InlineData("@cloud.cn")]
-    [InlineData("Notanote@")]
-    [InlineData("Notanote @cloud.cn")]
-    [InlineData("Notanote@[cloud].cn")]
-    [InlineData("Notanote/extra@cloud.cn")]
+    [InlineData("YourGame@")]
+    [InlineData("YourGame @cloud.cn")]
+    [InlineData("YourGame@[cloud].cn")]
+    [InlineData("YourGame/extra@cloud.cn")]
     public void TryParse_InvalidSpecs_AreRejected(string value)
     {
         Assert.False(PlasticRepositorySpec.TryParse(value, out _, out _));
@@ -61,7 +61,7 @@ public class PlasticRepositorySpecTests
     [Fact]
     public void DeriveDirectoryName_FromTuanjieSpec_ReturnsRepositoryName()
     {
-        Assert.Equal("Notanote", PlasticRepositorySpec.DeriveDirectoryName(TuanjieSpec));
+        Assert.Equal("YourGame", PlasticRepositorySpec.DeriveDirectoryName(TuanjieSpec));
     }
 
     [Fact]

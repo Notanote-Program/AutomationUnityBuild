@@ -6,6 +6,9 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+#if UNITY_6000_0_OR_NEWER
+using UnityBuildProfile = UnityEditor.Build.Profile.BuildProfile;
+#endif
 
 namespace BuildAutomation
 {
@@ -41,12 +44,29 @@ namespace BuildAutomation
             string keystorePass = args.Get("-customAndroidKeystorePass", "");
             string keyaliasName = args.Get("-customAndroidKeyaliasName", "");
             string keyaliasPass = args.Get("-customAndroidKeyaliasPass", "");
+            string buildProfile = args.Get("-customBuildProfile", "").Trim();
             string metadataPath = args.Get("-customBuildMetadataPath", "");
+            bool useBuildProfile = !string.IsNullOrWhiteSpace(buildProfile);
 
-            if (!EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android))
+            if (!useBuildProfile)
             {
-                throw new InvalidOperationException("切换到 Android BuildTarget 失败，请确认当前 Unity 安装了 Android Build Support。");
+                if (!EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android))
+                {
+                    throw new InvalidOperationException("切换到 Android BuildTarget 失败，请确认当前 Unity 安装了 Android Build Support。");
+                }
             }
+
+#if UNITY_6000_0_OR_NEWER
+            if (useBuildProfile)
+            {
+                ResolveActiveBuildProfile(buildProfile, BuildTarget.Android);
+            }
+#else
+            if (useBuildProfile)
+            {
+                throw new InvalidOperationException("配置了 buildProfile，但当前 Unity 版本不支持 Build Profile，请使用 Unity 6000 及以上版本。");
+            }
+#endif
 
             ApplyPlayerSettings(
                 bundleIdentifier,
@@ -60,26 +80,30 @@ namespace BuildAutomation
                 keyaliasName,
                 keyaliasPass);
 
-            string[] scenes = EditorBuildSettings.scenes
-                .Where(scene => scene.enabled)
-                .Select(scene => scene.path)
-                .ToArray();
-
-            if (scenes.Length == 0)
+            string[] scenes = Array.Empty<string>();
+            if (!useBuildProfile)
             {
-                throw new InvalidOperationException("Build Settings 里没有启用任何 Scene。");
+                scenes = EditorBuildSettings.scenes
+                    .Where(scene => scene.enabled)
+                    .Select(scene => scene.path)
+                    .ToArray();
+
+                if (scenes.Length == 0)
+                {
+                    throw new InvalidOperationException("Build Settings 里没有启用任何 Scene。");
+                }
             }
 
             string builtApkPath = "";
             string builtAabPath = "";
             if (buildFormat == "apk" || buildFormat == "both")
             {
-                builtApkPath = BuildArtifact(scenes, apkPath, buildAppBundle: false);
+                builtApkPath = BuildArtifact(scenes, apkPath, buildAppBundle: false, buildProfile);
             }
 
             if (buildFormat == "aab" || buildFormat == "both")
             {
-                builtAabPath = BuildArtifact(scenes, aabPath, buildAppBundle: true);
+                builtAabPath = BuildArtifact(scenes, aabPath, buildAppBundle: true, buildProfile);
             }
 
             if (string.IsNullOrWhiteSpace(builtApkPath) && string.IsNullOrWhiteSpace(builtAabPath))
@@ -90,7 +114,41 @@ namespace BuildAutomation
             WriteBuildMetadata(metadataPath, builtApkPath, builtAabPath);
         }
 
-        private static string BuildArtifact(string[] scenes, string outputPath, bool buildAppBundle)
+#if UNITY_6000_0_OR_NEWER
+        private static UnityBuildProfile ResolveActiveBuildProfile(string buildProfilePath, BuildTarget expectedTarget)
+        {
+            string normalizedPath = NormalizeAssetPath(buildProfilePath);
+            UnityBuildProfile profile = UnityBuildProfile.GetActiveBuildProfile();
+            if (profile == null)
+            {
+                throw new InvalidOperationException(
+                    $"-customBuildProfile 指定了 {normalizedPath}，但当前没有激活任何 Build Profile。" +
+                    $"请确认启动 Unity 时传入了 -activeBuildProfile \"{normalizedPath}\"，且构建目标为 {expectedTarget}。");
+            }
+
+            string activePath = NormalizeAssetPath(AssetDatabase.GetAssetPath(profile));
+            if (!string.Equals(activePath, normalizedPath, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"当前激活的 Build Profile 是 {activePath}，与 -customBuildProfile 指定的 {normalizedPath} 不一致。");
+            }
+
+            if (EditorUserBuildSettings.activeBuildTarget != expectedTarget)
+            {
+                throw new InvalidOperationException(
+                    $"Build Profile {activePath} 的目标平台是 {EditorUserBuildSettings.activeBuildTarget}，不是期望的 {expectedTarget}。");
+            }
+
+            return profile;
+        }
+
+        private static string NormalizeAssetPath(string path)
+        {
+            return (path ?? "").Trim().Replace('\\', '/');
+        }
+#endif
+
+        private static string BuildArtifact(string[] scenes, string outputPath, bool buildAppBundle, string buildProfile)
         {
             string directory = Path.GetDirectoryName(outputPath) ?? "";
             if (!string.IsNullOrWhiteSpace(directory))
@@ -99,15 +157,42 @@ namespace BuildAutomation
             }
 
             EditorUserBuildSettings.buildAppBundle = buildAppBundle;
-            BuildPlayerOptions buildPlayerOptions = new BuildPlayerOptions
-            {
-                scenes = scenes,
-                locationPathName = outputPath,
-                target = BuildTarget.Android,
-                options = BuildOptions.None
-            };
 
-            BuildReport report = BuildPipeline.BuildPlayer(buildPlayerOptions);
+            BuildReport report;
+            if (!string.IsNullOrWhiteSpace(buildProfile))
+            {
+#if UNITY_6000_0_OR_NEWER
+                UnityBuildProfile profile = ResolveActiveBuildProfile(buildProfile, BuildTarget.Android);
+                var profileScenes = profile.GetScenesForBuild();
+                if (profileScenes == null || !profileScenes.Any())
+                {
+                    throw new InvalidOperationException($"Build Profile 中没有可构建的场景: {AssetDatabase.GetAssetPath(profile)}");
+                }
+
+                Debug.Log($"Unity Android 使用 Build Profile 构建: {AssetDatabase.GetAssetPath(profile)}, appBundle={buildAppBundle}, scenes={profileScenes.Count()}");
+                report = BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions
+                {
+                    buildProfile = profile,
+                    locationPathName = outputPath,
+                    options = BuildOptions.None
+                });
+#else
+                throw new InvalidOperationException("配置了 buildProfile，但当前 Unity 版本不支持 Build Profile，请使用 Unity 6000 及以上版本。");
+#endif
+            }
+            else
+            {
+                BuildPlayerOptions buildPlayerOptions = new BuildPlayerOptions
+                {
+                    scenes = scenes,
+                    locationPathName = outputPath,
+                    target = BuildTarget.Android,
+                    options = BuildOptions.None
+                };
+
+                report = BuildPipeline.BuildPlayer(buildPlayerOptions);
+            }
+
             BuildSummary summary = report.summary;
             if (summary.result != BuildResult.Succeeded)
             {

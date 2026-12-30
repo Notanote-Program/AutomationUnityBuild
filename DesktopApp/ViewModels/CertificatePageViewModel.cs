@@ -41,6 +41,7 @@ public class CertificatePageViewModel : ViewModelBase
     {
         Raise(nameof(IsEditIos));
         Raise(nameof(IsEditAndroid));
+        Raise(nameof(IsEditTaptap));
         Raise(nameof(IsEditTiktok));
     }
 
@@ -72,6 +73,8 @@ public class CertificatePageViewModel : ViewModelBase
                           || string.Equals(EditProfile.Platform, "all", StringComparison.OrdinalIgnoreCase);
     public bool IsEditAndroid => string.Equals(EditProfile.Platform, "android", StringComparison.OrdinalIgnoreCase)
                               || string.Equals(EditProfile.Platform, "all", StringComparison.OrdinalIgnoreCase);
+    public bool IsEditTaptap => string.Equals(EditProfile.Platform, "taptap", StringComparison.OrdinalIgnoreCase)
+                             || string.Equals(EditProfile.Platform, "all", StringComparison.OrdinalIgnoreCase);
     public bool IsEditTiktok => string.Equals(EditProfile.Platform, "tiktok", StringComparison.OrdinalIgnoreCase)
                              || string.Equals(EditProfile.Platform, "all", StringComparison.OrdinalIgnoreCase);
 

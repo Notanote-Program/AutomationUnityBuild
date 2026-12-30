@@ -63,7 +63,7 @@
           <Grid ColumnDefinitions="*,*" Margin="0">
             <StackPanel Grid.Column="0" Margin="0,0,8,0">
               <TextBlock Classes="FieldLabel" Text="仓库地址（Git URL / Plastic 规格）" />
-              <TextBox Text="{Binding EditProfile.RepositoryUrl}" Watermark="git@github.com:org/game.git 或 Notanote@tj_xxx@cloud.cn" />
+              <TextBox Text="{Binding EditProfile.RepositoryUrl}" Watermark="git@github.com:org/game.git 或 YourGame@tj_xxx@cloud.cn" />
             </StackPanel>
             <StackPanel Grid.Column="1" Margin="8,0,0,0">
               <TextBlock Classes="FieldLabel" Text="分支 / Plastic 分支路径" />

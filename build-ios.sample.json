@@ -16,6 +16,7 @@
   "unityVersion": "6000.0.0f1",
   "unityExecutablePath": "",
   "unityBuildMethod": "BuildAutomation.IOSBuilder.Build",
+  "buildProfile": "",
 
   "artifactsRoot": "~/UnityBuildArtifacts/YourUnityGame",
   "allowedArtifactsRoots": [

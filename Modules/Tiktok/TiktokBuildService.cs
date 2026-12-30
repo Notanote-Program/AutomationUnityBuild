@@ -20,6 +20,7 @@ internal sealed class TiktokBuildService(BuildRunContext context)
         UnityCommandBuilder.AddPair(args, "-customWebglOutputPath", _paths.TiktokWebglOutputDirectory);
         UnityCommandBuilder.AddBundleVersionArgs(args, _config, _logger);
         UnityCommandBuilder.AddCommonPlayerArgs(args, _config);
+        UnityCommandBuilder.AddBuildProfileArgs(args, _config, _logger);
         UnityCommandBuilder.AddMetadataPath(args, _paths);
 
         try

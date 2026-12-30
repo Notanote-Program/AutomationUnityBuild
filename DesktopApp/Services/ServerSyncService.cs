@@ -281,7 +281,12 @@ public sealed class ServerSyncService : IDisposable
         TiktokAccessToken = s.TiktokAccessToken ?? "",
         TiktokGameName = s.TiktokGameName ?? "",
         TiktokApiEndpoint = s.TiktokApiEndpoint ?? "https://open-api.tiktokglobalshop.com",
-        TiktokUploadEnabled = s.TiktokUploadEnabled
+        TiktokUploadEnabled = s.TiktokUploadEnabled,
+        TaptapAppId = s.TaptapAppId ?? "",
+        TaptapClientId = s.TaptapClientId ?? "",
+        TaptapServerSecret = s.TaptapServerSecret ?? "",
+        TaptapApiEndpoint = s.TaptapApiEndpoint ?? "https://cloud.tapapis.cn",
+        TaptapUploadEnabled = s.TaptapUploadEnabled
     };
 
     private static object MapToServerCert(CertificateProfile c) => new
@@ -307,7 +312,12 @@ public sealed class ServerSyncService : IDisposable
         tiktokAccessToken = c.TiktokAccessToken,
         tiktokGameName = c.TiktokGameName,
         tiktokApiEndpoint = c.TiktokApiEndpoint,
-        tiktokUploadEnabled = c.TiktokUploadEnabled
+        tiktokUploadEnabled = c.TiktokUploadEnabled,
+        taptapAppId = c.TaptapAppId,
+        taptapClientId = c.TaptapClientId,
+        taptapServerSecret = c.TaptapServerSecret,
+        taptapApiEndpoint = c.TaptapApiEndpoint,
+        taptapUploadEnabled = c.TaptapUploadEnabled
     };
 
     public void Dispose() => _http.Dispose();
@@ -365,6 +375,11 @@ public sealed class ServerCertificateProfile
     public string? TiktokGameName { get; set; }
     public string? TiktokApiEndpoint { get; set; }
     public bool TiktokUploadEnabled { get; set; }
+    public string? TaptapAppId { get; set; }
+    public string? TaptapClientId { get; set; }
+    public string? TaptapServerSecret { get; set; }
+    public string? TaptapApiEndpoint { get; set; }
+    public bool TaptapUploadEnabled { get; set; }
 }
 
 public sealed class ServerConfigInfo

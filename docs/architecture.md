@@ -8,16 +8,18 @@
 
 - `Cli/`：命令入口、命令行参数解析、快捷指令映射（`ShortcutCommands`）。
 - `ConsoleUi/`：控制台交互界面，包括初始化向导、配置编辑器、输入提示。
-- `Configuration/`：配置模型、配置文件读写、配置文件选择、路径解析、示例配置。支持 `ios`、`android`、`tiktok` 三种平台配置。
+- `Configuration/`：配置模型、配置文件读写、配置文件选择、路径解析、示例配置。支持 `ios`、`android`、`taptap`、`tiktok` 四种平台配置。
 - `Workflow/`：自动化打包主流程编排、运行上下文、运行时配置更新、配置快照。
 - `Services/`：跨平台共享业务能力，包括 Git 同步、Unity VCS / Plastic SCM（`cm`）同步、环境检查、目录准备、Unity 工程校验、路径安全校验。
 - `Modules/Common/`：平台模块共享能力，包括平台 Pipeline 接口、Unity 命令参数构建、Unity 日志诊断、Unity metadata 读取。
 - `Modules/Ios/`：iOS 专属打包能力，包括 Unity 导出 Xcode 工程、Xcode project/workspace 定位、`xcodebuild archive/export`。
 - `Modules/Android/`：Android 专属打包能力，包括 Unity 构建 APK/AAB、Google Play Publishing API 上传；`GooglePlay/` 子目录承载 HTTP API、OAuth、Service Account 等细节。
+- `Modules/Taptap/`：TapTap 渠道专属能力，包括 Android APK 构建流水线（`TaptapBuildPipeline`）、构建服务（`TaptapBuildService`）和 TapTap 开发者平台 APK 上传（`TaptapUploadService`，含 HMAC-SHA256 请求签名）。与 iOS/Android/TikTok 独立，不影响已有流程。
 - `Modules/Tiktok/`：TikTok 小游戏专属能力，包括 WebGL 构建流水线（`TiktokBuildPipeline`）、构建服务（`TiktokBuildService`）和 TikTok 开放平台 API 上传（`TiktokUploadService`）。与 iOS/Android 完全独立，不影响已有流程。
 - `Infrastructure/`：通用基础设施，包括日志（`BuildLogger`）、进程执行（`ProcessRunner`）、路径工具（`PathTools`）、路径安全边界（`PathSafety`）、敏感信息脱敏。这些能力被 CLI、BuildServer 和 DesktopApp 共同复用。
 - `UnityBuildScripts/Ios/`：需要复制到 Unity 项目 `Assets/Editor` 的 iOS Unity Editor 构建脚本。
 - `UnityBuildScripts/Android/`：需要复制到 Unity 项目 `Assets/Editor` 的 Android Unity Editor 构建脚本。
+- `UnityBuildScripts/Taptap/`：需要复制到 Unity 项目 `Assets/Editor` 的 TapTap APK Unity Editor 构建脚本。
 - `BuildServer/`：Web 打包平台，包含 API（`ApiRoutes`）、内置前端（`wwwroot/`）、后台 Worker（`BuildWorkerService`）、MCP/Agent 入口（`McpEndpoint`）、Gateway 节点接口（`GatewayEndpoint`）、邮件通知（`EmailNotificationService`）、存储管理（`StorageCleanupService`）、产物扫描（`ArtifactScanner`）、维护清理（`MaintenanceService`）、反向连接（`Reverse/`）和 JSON 持久化（`Persistence/`）。
 - `LinuxGateway/`：多设备统一入口，包含 API（`ApiRoutes`）、内置前端（`wwwroot/`）、节点网关客户端（`NodeGatewayClient`）、节点刷新（`NodeRefreshService`）、任务刷新（`JobRefreshService`）、反向连接管理（`Reverse/`）、在线自更新（`SelfUpdateService`）和 JSON 持久化（`Persistence/`）。
 - `DesktopApp/`：Avalonia UI 11 桌面客户端，包含 Views（14 个页面）、ViewModels（15 个视图模型）、Services（`BuildRunner` / `ProfileStore` / `ServerSyncService`）、Controls（自定义控件）和 Styles（样式资源）。通过 `InternalsVisibleTo` + `Compile Remove` 引用主项目，复用全部核心逻辑。
@@ -27,10 +29,11 @@
 
 ### 流程编排与平台能力分离
 
-`AutomationWorkflow` 只负责串联步骤，不直接处理 Git、Plastic SCM、Unity、Xcode、Google Play 或 TikTok 的细节。新增平台能力时优先放到对应 `Modules/<Platform>/` 中，再由 workflow 调用；跨平台能力才放到 `Services/`。仓库同步按 `repositoryType` 在 `GitRepositoryService`（Git）和 `PlasticRepositoryService`（Unity VCS / Plastic SCM，含团结 DevOps 托管仓库）之间分发。当前已支持三种平台 Pipeline：
+`AutomationWorkflow` 只负责串联步骤，不直接处理 Git、Plastic SCM、Unity、Xcode、Google Play 或 TikTok 的细节。新增平台能力时优先放到对应 `Modules/<Platform>/` 中，再由 workflow 调用；跨平台能力才放到 `Services/`。仓库同步按 `repositoryType` 在 `GitRepositoryService`（Git）和 `PlasticRepositoryService`（Unity VCS / Plastic SCM，含团结 DevOps 托管仓库）之间分发。当前已支持四种平台 Pipeline：
 
 - `IosBuildPipeline` — 仓库同步（Git / Plastic SCM） → Unity → Xcode archive/export → ASC 上传
 - `AndroidBuildPipeline` — 仓库同步（Git / Plastic SCM） → Unity → APK/AAB → Google Play 上传
+- `TaptapBuildPipeline` — 仓库同步（Git / Plastic SCM） → Unity → Android APK → TapTap 开发者平台上传
 - `TiktokBuildPipeline` — 仓库同步（Git / Plastic SCM） → Unity → WebGL → TikTok 开放平台上传
 
 ### 配置编辑器字段驱动

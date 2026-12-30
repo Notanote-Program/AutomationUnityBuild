@@ -60,7 +60,7 @@ export BUILD_SERVER_ALLOWED_REPOSITORY_HOSTS="github.com"
 - 产物默认限制在 `~/UnityBuildArtifacts` 下面。
 - 配置文件默认限制在 BuildServer 数据目录的 `configs` 和程序目录的 `configs` 下面。
 - Git 仓库默认允许 HTTPS/SSH 地址；生产环境建议设置 `BUILD_SERVER_ALLOWED_REPOSITORY_HOSTS`，例如 `github.com` 或公司 Git 服务器域名。
-- 仓库类型支持 `git`（默认）和 `plastic`（Unity VCS / Plastic SCM，含团结 DevOps 托管的 Plastic 仓库，仓库地址填 `仓库名@服务器`，例如 `Notanote@tj_xxx@cloud.cn`）。设置 `BUILD_SERVER_ALLOWED_REPOSITORY_HOSTS` 时，Plastic 仓库按服务器 Host（如 `cloud.cn`）匹配同一份白名单，需要把 `cloud.cn` 或自建 Plastic 服务器域名加进白名单。
+- 仓库类型支持 `git`（默认）和 `plastic`（Unity VCS / Plastic SCM，含团结 DevOps 托管的 Plastic 仓库，仓库地址填 `仓库名@服务器`，例如 `YourGame@tj_xxx@cloud.cn`）。设置 `BUILD_SERVER_ALLOWED_REPOSITORY_HOSTS` 时，Plastic 仓库按服务器 Host（如 `cloud.cn`）匹配同一份白名单，需要把 `cloud.cn` 或自建 Plastic 服务器域名加进白名单。
 - 如果经过 Nginx/Caddy 等反向代理访问网页，设置 `BUILD_SERVER_PUBLIC_BASE_URL` 和 `BUILD_SERVER_ALLOWED_ORIGINS`，否则跨站请求防护会拒绝来源不一致的写操作。
 
 ## macOS / Windows 发布
@@ -81,7 +81,7 @@ macOS 发布后可配合 `deploy/launchd/com.automationunity.buildserver.plist` 
 
 1. 新增项目：填写项目名、仓库类型（Git 或 Plastic SCM / 团结 DevOps）、仓库地址、默认分支、允许分支、工作区、产物目录。
    - Git：仓库地址填 `git clone` 可用的 HTTPS/SSH 地址，分支填普通分支名（如 `main`）。
-   - Plastic SCM（含团结 DevOps）：仓库地址填 Plastic 存储库规格 `仓库名@服务器`（如 `Notanote@tj_xxx@cloud.cn`），分支填 Plastic 分支路径（如 `/main/Release 3.X/Patch`，也支持 `cs:`、`lb:` 等对象规格）。
+   - Plastic SCM（含团结 DevOps）：仓库地址填 Plastic 存储库规格 `仓库名@服务器`（如 `YourGame@tj_xxx@cloud.cn`），分支填 Plastic 分支路径（如 `/main/Release 3.X/Patch`，也支持 `cs:`、`lb:` 等对象规格）。
 2. 新增配置：选择 iOS 或 Android。可以填写现有配置 JSON 路径，也可以勾选“生成新的配置文件”，在网页里填写 Unity 版本、Bundle ID、平台专属字段后由服务端自动生成 JSON 并登记。
    - iOS 字段包括 Team ID、Deployment Target、Export Method、Signing Style、是否复制 archive 到 Organizer、是否上传 App Store Connect/TestFlight。
    - Android 字段包括 APK/AAB/both、SDK 版本、keystore、Google Play Service Account、track、release status、上传产物。
@@ -175,6 +175,7 @@ export BUILD_SERVER_REVERSE_NODE_NAME="Mac Build"
 - Worker 串行执行，同一时间只跑一个任务。
 - 项目可限制允许分支。
 - CLI 内部继续校验 Git / Plastic 仓库白名单和路径边界。
+- Plastic 工作区更新前会用 `cm status` 检查本地改动：Web 手动任务检测到改动会停止并提示人工处理（`cm shelveset create` 或 `cm undo`）；MCP / Gateway 自动任务会先 `cm shelveset create` 搁置本地改动再继续。
 - 任务产物下载必须经过登录权限。
 - 审计日志记录登录、创建项目、创建配置、提交/取消任务、注册 Worker。
 - 维护服务按 `RetentionDays` 和 `MaxArtifactBytes` 清理已完成任务和产物。

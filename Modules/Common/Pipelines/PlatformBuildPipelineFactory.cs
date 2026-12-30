@@ -4,6 +4,11 @@ internal static class PlatformBuildPipelineFactory
 {
     public static IPlatformBuildPipeline Create(BuildRunContext context, WorkflowStepRunner stepRunner)
     {
+        if (context.Config.IsTaptap)
+        {
+            return new TaptapBuildPipeline(context, stepRunner);
+        }
+
         if (context.Config.IsTiktok)
         {
             return new TiktokBuildPipeline(context, stepRunner);

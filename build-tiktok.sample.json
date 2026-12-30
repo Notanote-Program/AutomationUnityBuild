@@ -16,6 +16,7 @@
   "unityVersion": "6000.0.0f1",
   "unityExecutablePath": "",
   "unityBuildMethod": "BuildAutomation.TiktokBuilder.Build",
+  "buildProfile": "",
 
   "artifactsRoot": "~/UnityBuildArtifacts/YourUnityGame-Tiktok",
   "allowedArtifactsRoots": [

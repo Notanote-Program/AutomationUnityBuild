@@ -4,21 +4,45 @@ internal static class UnityCommandBuilder
 {
     public static List<string> CreateBatchModeArgs(BuildConfig config, BuildPaths paths, string buildTarget)
     {
-        return
+        List<string> args =
         [
             "-batchmode",
             "-quit",
             "-nographics",
             "-accept-apiupdate",
             "-projectPath",
-            paths.UnityProjectRoot,
-            "-buildTarget",
-            buildTarget,
-            "-executeMethod",
-            config.UnityBuildMethod,
-            "-logFile",
-            paths.UnityLogPath
+            paths.UnityProjectRoot
         ];
+
+        if (string.IsNullOrWhiteSpace(config.BuildProfile))
+        {
+            args.Add("-buildTarget");
+            args.Add(buildTarget);
+        }
+        else
+        {
+            // Unity 6 在 batchmode 下必须通过 -activeBuildProfile 指定 Build Profile；
+            // 它与 -buildTarget 二选一，不能同时传。
+            args.Add("-activeBuildProfile");
+            args.Add(config.BuildProfile);
+        }
+
+        args.Add("-executeMethod");
+        args.Add(config.UnityBuildMethod);
+        args.Add("-logFile");
+        args.Add(paths.UnityLogPath);
+        return args;
+    }
+
+    public static void AddBuildProfileArgs(List<string> args, BuildConfig config, BuildLogger logger)
+    {
+        if (string.IsNullOrWhiteSpace(config.BuildProfile))
+        {
+            return;
+        }
+
+        AddPair(args, "-customBuildProfile", config.BuildProfile);
+        logger.Info($"Build Profile: {config.BuildProfile}");
     }
 
     public static void AddBundleVersionArgs(List<string> args, BuildConfig config, BuildLogger logger)

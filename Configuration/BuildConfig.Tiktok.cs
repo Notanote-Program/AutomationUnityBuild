@@ -23,6 +23,12 @@ internal sealed partial class BuildConfig
                 "buildPlatform=tiktok 时 unityBuildMethod 不能使用 AndroidBuilder。请改为 BuildAutomation.TiktokBuilder.Build。");
         }
 
+        if (string.Equals(UnityBuildMethod, DefaultUnityBuildMethods.Taptap, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                "buildPlatform=tiktok 时 unityBuildMethod 不能使用 TapTapBuilder。请改为 BuildAutomation.TiktokBuilder.Build。");
+        }
+
         if (TiktokUploadEnabled)
         {
             if (string.IsNullOrWhiteSpace(TiktokAppId))

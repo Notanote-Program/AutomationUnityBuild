@@ -92,6 +92,11 @@ public sealed class CertificateProfileRecord
     public string TiktokGameName { get; set; } = "";
     public string TiktokApiEndpoint { get; set; } = "https://open-api.tiktokglobalshop.com";
     public bool TiktokUploadEnabled { get; set; }
+    public string TaptapAppId { get; set; } = "";
+    public string TaptapClientId { get; set; } = "";
+    public string TaptapServerSecret { get; set; } = "";
+    public string TaptapApiEndpoint { get; set; } = "https://cloud.tapapis.cn";
+    public bool TaptapUploadEnabled { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
 }
 
@@ -328,10 +333,10 @@ public sealed record BuildConfigFileRequest(
     string? UnityVersion,
     string? UnityExecutablePath,
     string? UnityBuildMethod,
-    string? BuildProfile,
     string? ProductName,
     string? BundleIdentifier,
     string? BundleVersion,
+    string? BuildProfile = null,
     bool SyncBundleVersionFromUnity = true,
     string? BuildNumber = null,
     bool AutoIncrementBuildNumber = true,
@@ -372,7 +377,14 @@ public sealed record BuildConfigFileRequest(
     string? TiktokGameName = null,
     string? TiktokWebglOutputDirectory = null,
     bool TiktokUploadEnabled = false,
-    string? TiktokApiEndpoint = null);
+    string? TiktokApiEndpoint = null,
+    string? TaptapOutputDirectory = null,
+    string? TaptapApkPath = null,
+    string? TaptapAppId = null,
+    string? TaptapClientId = null,
+    string? TaptapServerSecret = null,
+    string? TaptapApiEndpoint = null,
+    bool TaptapUploadEnabled = false);
 
 public sealed record StartBuildRequest(
     string ProjectId,
@@ -455,7 +467,12 @@ public sealed record CertificateProfileRequest(
     string? TiktokAccessToken = null,
     string? TiktokGameName = null,
     string? TiktokApiEndpoint = "https://open-api.tiktokglobalshop.com",
-    bool TiktokUploadEnabled = false);
+    bool TiktokUploadEnabled = false,
+    string? TaptapAppId = null,
+    string? TaptapClientId = null,
+    string? TaptapServerSecret = null,
+    string? TaptapApiEndpoint = "https://cloud.tapapis.cn",
+    bool TaptapUploadEnabled = false);
 
 public sealed record SigningProfileRequest(
     string Name,
@@ -482,16 +499,22 @@ public sealed record BatchDeleteRequest(string[] JobIds);
 
 public sealed record AutomationToolRequest(string Mode, string? ManualPath = null);
 
+public sealed record FileSystemBrowseRequest(string? Kind, string? Path);
+
+public sealed record FileSystemCreateDirectoryRequest(string? Kind, string? Path);
+
 public static class BuildPlatforms
 {
     public const string Ios = "ios";
     public const string Android = "android";
+    public const string Taptap = "taptap";
     public const string Tiktok = "tiktok";
 
     public static bool IsKnown(string value)
     {
         return string.Equals(value, Ios, StringComparison.OrdinalIgnoreCase) ||
                string.Equals(value, Android, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, Taptap, StringComparison.OrdinalIgnoreCase) ||
                string.Equals(value, Tiktok, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -519,5 +542,6 @@ public static class DefaultUnityBuildMethods
 {
     public const string Ios = "BuildAutomation.IOSBuilder.Build";
     public const string Android = "BuildAutomation.AndroidBuilder.Build";
+    public const string Taptap = "BuildAutomation.TapTapBuilder.Build";
     public const string Tiktok = "BuildAutomation.TiktokBuilder.Build";
 }
