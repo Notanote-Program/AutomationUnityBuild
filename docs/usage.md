@@ -76,6 +76,22 @@ Android 可以在 macOS 或 Windows 节点上执行。
 - 如果要签名 release 包，准备 Android keystore。
 - 如果要上传 Google Play，准备 Google Play Console Service Account JSON，并给它授予对应应用权限。
 
+### Plastic SCM / 团结 DevOps 打包机（可选）
+
+如果项目使用 Unity VCS / Plastic SCM（包括团结 DevOps 云开发托管的 Plastic 仓库），构建机器还需要准备：
+
+- 安装 Unity VCS / Plastic SCM 客户端（提供 `cm` 命令）。常见路径：Windows `C:\Program Files\PlasticSCM5\client\cm.exe`、macOS `/opt/plasticscm5/client/cm` 或 `/Applications/PlasticSCM.app/Contents/MonoBundle/cm`、Linux `/opt/plasticscm5/client/cm`。
+- 用运行构建工具（或 BuildServer）的同一个系统用户登录客户端（SSO 或账号密码），并确认该账号有仓库读取权限。工具复用本机 `cm` 登录态，不在配置里保存 Plastic 凭据。
+- 在 BuildServer 以 `launchd` / 服务账号运行时，登录态也属于该账号；换账号启动会导致 `cm` 未登录。
+- 找不到 `cm` 时，可以用配置字段 `plasticExecutablePath` 或环境变量 `PLASTIC_CM_PATH` 指定完整路径。
+
+检查命令：
+
+```bash
+cm version
+cm find repository
+```
+
 ---
 
 ## Unity 项目准备
@@ -310,10 +326,12 @@ iOS 正式打包仍然必须在 macOS 上执行。
 |------|------|
 | `configName` | 配置显示名，用于选择列表 |
 | `buildPlatform` | `ios` 或 `android` |
-| `repositoryUrl` | Unity 游戏仓库 clone 地址，支持 HTTPS/SSH |
-| `allowedRepositoryUrls` | 仓库白名单，建议生产环境填写 |
-| `branch` | 构建分支 |
-| `workspaceRoot` | Git 工作区根目录 |
+| `repositoryType` | 仓库类型：`git`（默认）或 `plastic`（Unity VCS / Plastic SCM，含团结 DevOps 托管仓库） |
+| `repositoryUrl` | 仓库地址：`git` 填 clone 地址（HTTPS/SSH）；`plastic` 填 Plastic 存储库规格 `仓库名@服务器`，例如 `Notanote@tj_xxx@cloud.cn` |
+| `allowedRepositoryUrls` | 仓库白名单，建议生产环境填写（Git 地址或 Plastic 仓库规格） |
+| `plasticExecutablePath` | 可选，Unity VCS / Plastic SCM 客户端 `cm` 的完整路径；留空时按 `PLASTIC_CM_PATH`、`PATH`、默认安装目录查找 |
+| `branch` | 构建分支；`plastic` 填 Plastic 分支路径（如 `/main/Release 3.X/Patch`），也支持 `br:`、`lb:`、`cs:` 对象规格 |
+| `workspaceRoot` | 工作区根目录（Git clone 或 Plastic 工作区所在目录） |
 | `allowedWorkspaceRoots` | 工作区允许根目录，防止配置逃逸到危险路径 |
 | `projectDirectoryName` | 仓库克隆后的目录名 |
 | `unityProjectRelativePath` | Unity 工程相对仓库根目录的路径，仓库根就是 Unity 工程时填 `.` |
@@ -337,10 +355,38 @@ iOS 正式打包仍然必须在 macOS 上执行。
 最容易填错的三个值：
 
 ```text
-repositoryUrl: 填 git clone 地址，不要填网页标题。
+repositoryUrl: Git 填 git clone 地址、Plastic 填 仓库名@服务器（例如 Notanote@tj_xxx@cloud.cn），不要填网页标题。
 unityProjectRelativePath: 通常是 .，不要填 build、Builds、XcodeProject。
 teamId: iOS 填 10 位 Apple Developer Team ID，不是公司名。
 ```
+
+### Plastic SCM / 团结 DevOps 仓库
+
+Plastic SCM（Unity VCS）项目通过配置字段 `repositoryType` 切换，仓库同步改用构建机器本机的 `cm` 命令，其余配置（路径安全、Unity 构建、上传等）不变。
+
+示例（团结 DevOps 云端 Plastic 仓库）：
+
+```json
+{
+  "repositoryType": "plastic",
+  "repositoryUrl": "Notanote@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn",
+  "allowedRepositoryUrls": [
+    "Notanote@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn"
+  ],
+  "branch": "/main/Release 3.X/Patch",
+  "projectDirectoryName": "Notanote"
+}
+```
+
+说明：
+
+- 仓库规格格式为 `仓库名@服务器`：团结 DevOps 云端是 `仓库名@组织@cloud.cn`（例如 `Notanote@tj_xxx@cloud.cn`）；自建 Plastic 服务器是 `仓库名@主机[:端口]`。
+- `branch` 支持 Plastic 分支路径 `/main/Release 3.X/Patch`（自动转换为 `br:/main/Release 3.X/Patch`），也支持 `cs:<变更集>`、`lb:<标签>` 等对象规格。
+- 首次同步会执行 `cm workspace create <仓库名> <仓库目录> <仓库规格> --selector=<临时选择器文件>` 再 `cm update`，选择器格式与 Plastic 客户端生成的一致（`rep` / `path "/"` / `smartbranch`）。
+- 已有工作区会先从 `.plastic/plastic.selector` 校验关联仓库与配置一致，再执行同步：已在目标分支时 `cm update`，否则 `cm switch <分支规格>`。
+- `resetRepository=true` 时先执行 `cm undo . -r` 撤销未提交改动，再更新到目标分支最新变更集；不会删除未受版本控制的文件（例如 Unity `Library`，与 `preserveUnityLibraryOnReset` 语义一致）。
+- 登录态与权限复用本机 `cm` 客户端（SSO 或已保存账号）；认证失败时日志会提示检查构建账号的 Plastic 登录状态和仓库读取权限。
+- `allowedRepositoryUrls` 白名单同样按仓库规格规范化后比较（忽略大小写与 `rep:` 前缀）。
 
 ### iOS 字段
 
@@ -397,8 +443,8 @@ teamId: iOS 填 10 位 Apple Developer Team ID，不是公司名。
 
 iOS 完整流程如下：
 
-1. 校验配置安全边界和 Git 仓库策略。
-2. 检查 `git`、Unity、`xcodebuild`。
+1. 校验配置安全边界和仓库策略（Git 或 Plastic SCM）。
+2. 检查仓库客户端（`git` 或 `cm`）、Unity、`xcodebuild`。
 3. 创建本次运行目录和日志目录。
 4. 写入 `build-config-snapshot.json`。
 5. 拉取或更新 Unity 仓库。
@@ -459,8 +505,8 @@ iOS 完整流程如下：
 
 Android 完整流程如下：
 
-1. 校验配置安全边界和 Git 仓库策略。
-2. 检查 `git` 和 Unity。
+1. 校验配置安全边界和仓库策略（Git 或 Plastic SCM）。
+2. 检查仓库客户端（`git` 或 `cm`）和 Unity。
 3. 创建本次运行目录和日志目录。
 4. 写入 `build-config-snapshot.json`。
 5. 拉取或更新 Unity 仓库。
@@ -524,8 +570,8 @@ Android 不需要 Xcode，`--skip-xcode` 会被忽略。
 
 TikTok 小游戏打包流程如下：
 
-1. 校验配置安全边界和 Git 仓库策略。
-2. 检查 `git` 和 Unity。
+1. 校验配置安全边界和仓库策略（Git 或 Plastic SCM）。
+2. 检查仓库客户端（`git` 或 `cm`）和 Unity。
 3. 创建本次运行目录和日志目录。
 4. 写入 `build-config-snapshot.json`。
 5. 拉取或更新 Unity 仓库。

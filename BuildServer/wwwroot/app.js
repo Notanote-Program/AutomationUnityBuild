@@ -148,9 +148,9 @@ const CONFIG_FIELD_HELP = {
   },
   configProjectDirectoryName: {
     title: "仓库目录名",
-    subtitle: "Git clone 到工作区后的文件夹名。",
-    body: "工具会把仓库拉到 Workspace Root 下面的这个文件夹里。留空时会从 Git 仓库地址自动推断。",
-    tips: ["例如仓库是 YourGame.git，这里一般就是 YourGame。", "不要填完整路径，只填一个文件夹名。"]
+    subtitle: "仓库同步到工作区后的文件夹名。",
+    body: "工具会把仓库拉到 Workspace Root 下面的这个文件夹里。留空时会从仓库地址自动推断（Git 取仓库名，Plastic 取仓库名@服务器中 @ 前面的仓库名）。",
+    tips: ["例如仓库是 YourGame.git 或 YourGame@tj_xxx@cloud.cn，这里一般就是 YourGame。", "不要填完整路径，只填一个文件夹名。"]
   },
   configUnityRelativePath: {
     title: "Unity 工程相对路径",
@@ -169,6 +169,12 @@ const CONFIG_FIELD_HELP = {
     subtitle: "特殊安装位置才需要填。",
     body: "Unity 没装在默认 Hub 目录时，填 Unity 可执行文件的完整路径。普通 Hub 安装可以留空。",
     tips: ["Mac 常见路径类似 /Applications/Unity/Hub/Editor/版本号/Unity.app/Contents/MacOS/Unity。", "Windows Android 节点可填 Unity.exe 的完整路径。"]
+  },
+  configBuildProfile: {
+    title: "Build Profile",
+    subtitle: "Unity 6000+ 的 Build Profile 资产路径。",
+    body: "填写 Unity 项目内相对路径（以 Assets/ 开头、.asset 结尾）。填写后工具会用 -activeBuildProfile 启动 Unity，并按 Build Profile 的场景列表与平台设置构建；留空时使用传统 -buildTarget 和 Build Settings 场景列表。",
+    tips: ["需要 Unity 2022 及以下版本时请留空。", "Build Profile 的目标平台必须和配置的打包平台一致。"]
   },
   configProductName: {
     title: "Product Name",
@@ -584,6 +590,7 @@ function bindEvents() {
   $("quickFillCert").addEventListener("change", () => applyTemplateFill("cert"));
   $("quickFillVersion").addEventListener("change", () => applyTemplateFill("version"));
   $("projectProfileForm").addEventListener("submit", saveProjectProfile);
+  $("projectProfileRepoType").addEventListener("change", syncProjectProfileRepoTypeUi);
   $("projectProfileCancelBtn").addEventListener("click", resetProjectProfileForm);
   $("projectProfilesList").addEventListener("click", handleProjectProfilesListClick);
   $("certProfileForm").addEventListener("submit", saveCertProfile);
@@ -1496,6 +1503,7 @@ function collectConfigFilePayload() {
     unityProjectRelativePath: $("configUnityRelativePath").value || ".",
     unityVersion: $("configUnityVersion").value || null,
     unityExecutablePath: $("configUnityExecutablePath").value || null,
+    buildProfile: $("configBuildProfile").value || null,
     productName: $("configProductName").value || null,
     bundleIdentifier: $("configBundleIdentifier").value || null,
     teamId: $("configTeamId").value || null,
@@ -1579,7 +1587,7 @@ function fillConfigFileDefaults(options = {}) {
   }
 
   if (project && !$("configProjectDirectoryName").value.trim()) {
-    $("configProjectDirectoryName").value = deriveRepoFolderName(project.repositoryUrl) || safeFilePart(project.name);
+    $("configProjectDirectoryName").value = deriveRepoFolderName(project.repositoryUrl, project.repositoryType) || safeFilePart(project.name);
   }
 
   if (project && !$("configProductName").value.trim()) {
@@ -1609,6 +1617,7 @@ function updateConfigPathPreview() {
 
 function setConfigFileDefaults() {
   $("configUnityRelativePath").value = ".";
+  $("configBuildProfile").value = "";
   $("configBuildPlatform").value = "ios";
   $("configIosDeploymentTarget").value = "13.0";
   $("configBuildNumber").value = "1";
@@ -1686,11 +1695,31 @@ function toggleUploadSections() {
   }
 }
 
-function deriveRepoFolderName(repositoryUrl) {
+function deriveRepoFolderName(repositoryUrl, repositoryType) {
   const cleaned = String(repositoryUrl || "").replace(/\/+$/, "");
+  if (String(repositoryType || "git").toLowerCase() === "plastic") {
+    const trimmed = cleaned.replace(/^rep:/i, "");
+    const atIndex = trimmed.indexOf("@");
+    const repoName = atIndex > 0 ? trimmed.slice(0, atIndex) : trimmed;
+    return repoName.replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^[._-]+|[._-]+$/g, "");
+  }
   const index = Math.max(cleaned.lastIndexOf("/"), cleaned.lastIndexOf(":"));
   const name = index >= 0 ? cleaned.slice(index + 1) : cleaned;
   return name.replace(/\.git$/i, "");
+}
+
+function repositoryTypeLabel(value) {
+  return String(value || "git").toLowerCase() === "plastic" ? "Plastic SCM / 团结 DevOps" : "Git";
+}
+
+function syncProjectProfileRepoTypeUi() {
+  const select = $("projectProfileRepoType");
+  if (!select) return;
+  const plastic = String(select.value || "git").toLowerCase() === "plastic";
+  $("projectProfileRepoLabel").textContent = plastic ? "Plastic 仓库规格（仓库名@服务器）" : "Git 仓库";
+  $("projectProfileRepo").placeholder = plastic ? "Notanote@tj_xxx@cloud.cn" : "git@github.com:org/game.git";
+  $("projectProfileBranchLabel").textContent = plastic ? "默认分支（Plastic 分支路径）" : "默认分支";
+  $("projectProfileBranch").placeholder = plastic ? "/main/Release 3.X/Patch" : "main";
 }
 
 function safeFilePart(value) {
@@ -1841,6 +1870,7 @@ function fillConfigFormFromJson(content, config) {
   $("configUnityRelativePath").value = content.unityProjectRelativePath || ".";
   $("configUnityVersion").value = content.unityVersion || "";
   $("configUnityExecutablePath").value = content.unityExecutablePath || "";
+  $("configBuildProfile").value = content.buildProfile || "";
   $("configProductName").value = content.productName || "";
   $("configBundleIdentifier").value = content.bundleIdentifier || "";
   $("configBuildNumber").value = content.buildNumber || "1";
@@ -1966,6 +1996,7 @@ function renderProjectPanel(project) {
       <span class="status ${project.enabled ? "Succeeded" : "Canceled"}">${enabledLabel(project.enabled)}</span>
     </header>
     <dl class="project-meta">
+      <div><dt>仓库类型</dt><dd>${escapeHtml(repositoryTypeLabel(project.repositoryType))}</dd></div>
       <div><dt>默认分支</dt><dd>${escapeHtml(project.defaultBranch || "-")}</dd></div>
       <div><dt>默认平台</dt><dd>${platformBadge(project.defaultBuildPlatform || "ios")}</dd></div>
       <div><dt>配置数</dt><dd>${configs.length}</dd></div>
@@ -3195,7 +3226,7 @@ function autoFillProjectFields(projectId) {
   if (!projectId || state.editingConfigId) return;
   const profile = state.projectProfiles.find((p) => p.projectRecordId === projectId || p.id === projectId);
   if (!profile) return;
-  if (profile.repositoryUrl) $("configProjectDirectoryName").value = deriveRepoFolderName(profile.repositoryUrl) || profile.projectDirectoryName || "";
+  if (profile.repositoryUrl) $("configProjectDirectoryName").value = deriveRepoFolderName(profile.repositoryUrl, profile.repositoryType) || profile.projectDirectoryName || "";
 }
 
 function renderQuickFillDropdowns() {
@@ -3338,6 +3369,7 @@ async function saveProjectProfile(event) {
       method,
       body: JSON.stringify({
         name: $("projectProfileName").value,
+        repositoryType: $("projectProfileRepoType").value || null,
         repositoryUrl: $("projectProfileRepo").value || null,
         defaultBranch: $("projectProfileBranch").value || null,
         allowedBranches: ($("projectProfileAllowedBranches").value || "").split(",").map((item) => item.trim()).filter(Boolean),
@@ -3376,6 +3408,8 @@ function editProjectProfile(profileId) {
   if (!profile) return;
   $("projectProfileId").value = profile.id;
   $("projectProfileName").value = profile.name || "";
+  $("projectProfileRepoType").value = String(profile.repositoryType || "git").toLowerCase() === "plastic" ? "plastic" : "git";
+  syncProjectProfileRepoTypeUi();
   $("projectProfileRepo").value = profile.repositoryUrl || "";
   $("projectProfileBranch").value = profile.defaultBranch || "main";
   $("projectProfileAllowedBranches").value = (profile.allowedBranches || ["main"]).join(",");
@@ -3393,6 +3427,8 @@ function editProjectProfile(profileId) {
 function resetProjectProfileForm() {
   $("projectProfileForm").reset();
   $("projectProfileId").value = "";
+  $("projectProfileRepoType").value = "git";
+  syncProjectProfileRepoTypeUi();
   $("projectProfileBranch").value = "main";
   $("projectProfileAllowedBranches").value = "main";
   $("projectProfileDefaultPlatform").value = "ios";
@@ -3433,6 +3469,7 @@ function renderProjectProfiles() {
       </div>
     </header>
     <dl class="project-meta">
+      <div><dt>仓库类型</dt><dd>${escapeHtml(repositoryTypeLabel(p.repositoryType))}</dd></div>
       <div><dt>默认分支</dt><dd>${escapeHtml(p.defaultBranch || "-")}</dd></div>
       <div><dt>默认平台</dt><dd>${platformBadge(p.defaultBuildPlatform || "ios")}</dd></div>
       <div><dt>Workspace</dt><dd>${escapeHtml(p.workspaceRoot || "-")}</dd></div>

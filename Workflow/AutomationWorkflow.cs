@@ -11,6 +11,7 @@ internal sealed class AutomationWorkflow : IDisposable
     private readonly GitRepositoryPolicyValidator _gitRepositoryPolicyValidator;
     private readonly BuildDirectoryPreparer _directoryPreparer;
     private readonly GitRepositoryService _gitRepository;
+    private readonly PlasticRepositoryService _plasticRepository;
     private readonly IPlatformBuildPipeline _platformPipeline;
     private readonly RuntimeConfigUpdater _runtimeConfigUpdater;
     private readonly BuildConfigSnapshotWriter _configSnapshotWriter;
@@ -29,6 +30,7 @@ internal sealed class AutomationWorkflow : IDisposable
         _gitRepositoryPolicyValidator = new GitRepositoryPolicyValidator(_context);
         _directoryPreparer = new BuildDirectoryPreparer(_context);
         _gitRepository = new GitRepositoryService(_context);
+        _plasticRepository = new PlasticRepositoryService(_context);
         _platformPipeline = PlatformBuildPipelineFactory.Create(_context, _stepRunner);
         _runtimeConfigUpdater = new RuntimeConfigUpdater(_context);
         _configSnapshotWriter = new BuildConfigSnapshotWriter(_context);
@@ -55,11 +57,18 @@ internal sealed class AutomationWorkflow : IDisposable
 
             if (!_options.SkipGit)
             {
-                await _stepRunner.RunAsync("同步 Unity 仓库", _gitRepository.SyncAsync);
+                if (RepositoryTypes.IsPlastic(_config.RepositoryType))
+                {
+                    await _stepRunner.RunAsync("同步 Unity 仓库（Plastic SCM）", _plasticRepository.SyncAsync);
+                }
+                else
+                {
+                    await _stepRunner.RunAsync("同步 Unity 仓库", _gitRepository.SyncAsync);
+                }
             }
             else
             {
-                _logger.Warn("跳过 Git 同步。");
+                _logger.Warn("跳过仓库同步。");
             }
 
             await _platformPipeline.RunAsync();
@@ -84,7 +93,7 @@ internal sealed class AutomationWorkflow : IDisposable
     public async Task CheckPrerequisitesAsync()
     {
         _stepRunner.Run("校验配置安全边界", _pathSafetyValidator.Validate);
-        _stepRunner.Run("校验 Git 仓库策略", _gitRepositoryPolicyValidator.Validate);
+        _stepRunner.Run("校验仓库策略", _gitRepositoryPolicyValidator.Validate);
         await _stepRunner.RunAsync("检查环境", _environmentDoctor.CheckAsync);
     }
 
@@ -92,9 +101,10 @@ internal sealed class AutomationWorkflow : IDisposable
     {
         _logger.Info($"RunId: {_paths.RunId}");
         _logger.Info($"平台: {_config.BuildPlatform}");
+        _logger.Info($"仓库类型: {(RepositoryTypes.IsPlastic(_config.RepositoryType) ? "Plastic SCM / Unity VCS" : "Git")}");
         _logger.Info($"仓库: {_config.RepositoryUrl} [{_config.Branch}]");
         _logger.Info($"工作区: {_paths.WorkspaceRoot}");
-        _logger.Info($"Git 仓库目录: {_paths.RepositoryRoot}");
+        _logger.Info($"仓库目录: {_paths.RepositoryRoot}");
         _logger.Info($"Unity 工程: {_paths.UnityProjectRoot}");
         _logger.Info(_config.SyncBundleVersionFromUnity
             ? $"Bundle Version: 同步 Unity 项目设置（配置记录值: {BuildDisplay.BundleVersion(_config.BundleVersion)}）"

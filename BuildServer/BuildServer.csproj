@@ -11,4 +11,9 @@
     <None Remove="buildserver-data\**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Configuration\RepositoryTypes.cs" Link="Shared\RepositoryTypes.cs" />
+    <Compile Include="..\Configuration\PlasticRepositorySpec.cs" Link="Shared\PlasticRepositorySpec.cs" />
+  </ItemGroup>
+
 </Project>

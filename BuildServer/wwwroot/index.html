@@ -104,7 +104,7 @@
               <label>Build Number<input id="buildNumber" placeholder="留空由服务器分配"></label>
               <div class="checks hidden" id="buildAdvancedChecks">
                 <label><input id="dryRun" type="checkbox"> 演练模式（dry-run）</label>
-                <label><input id="skipGit" type="checkbox"> 跳过 Git</label>
+                <label><input id="skipGit" type="checkbox"> 跳过仓库同步</label>
                 <label><input id="skipUnity" type="checkbox"> 跳过 Unity</label>
                 <label><input id="skipXcode" type="checkbox"> 跳过 Xcode（iOS）</label>
                 <label><input id="allowNonMac" type="checkbox"> 允许非 Mac 调试</label>
@@ -191,7 +191,7 @@
                   </summary>
                   <div class="form-grid">
                     <label>文件名<input id="configFileName" placeholder="build-ios.release.json 或 build-android.release.json"></label>
-                    <label>仓库目录名<input id="configProjectDirectoryName" placeholder="留空自动从 Git 仓库推断"></label>
+                    <label>仓库目录名<input id="configProjectDirectoryName" placeholder="留空自动从仓库信息推断"></label>
                     <label><input id="configOverwriteFile" type="checkbox"> 覆盖同名配置文件</label>
                   </div>
                 </details>
@@ -205,6 +205,7 @@
                     <label>Unity 工程相对路径<input id="configUnityRelativePath" value="." placeholder="相对于仓库根目录，如 . 或 Client"></label>
                     <label>Unity 版本<input id="configUnityVersion" placeholder="2022.3.62f2c1"></label>
                     <label>Unity 完整路径<input id="configUnityExecutablePath" placeholder="绝对路径，留空自动从版本推导"></label>
+                    <label>Build Profile<input id="configBuildProfile" placeholder="Assets/Settings/Build Profiles/AndroidRelease.asset（Unity 6000+，留空用传统场景列表）"></label>
                   </div>
                 </details>
 
@@ -398,12 +399,18 @@
           <div class="grid two">
             <form id="projectProfileForm" class="panel">
               <h3 id="projectProfileFormTitle">新增项目</h3>
-              <p class="muted">管理项目 Git 仓库信息、工作区和产物目录。Unity 工程设置请到「工程管理」。</p>
+              <p class="muted">管理项目仓库信息（Git / Plastic SCM / 团结 DevOps）、工作区和产物目录。Unity 工程设置请到「工程管理」。</p>
               <input id="projectProfileId" type="hidden">
               <label>项目名称<input id="projectProfileName" placeholder="例如：主力项目" required></label>
-              <label>Git 仓库<input id="projectProfileRepo" placeholder="git@github.com:org/game.git" required></label>
+              <label>仓库类型
+                <select id="projectProfileRepoType">
+                  <option value="git">Git</option>
+                  <option value="plastic">Plastic SCM / 团结 DevOps（Unity VCS）</option>
+                </select>
+              </label>
+              <label><span id="projectProfileRepoLabel">Git 仓库</span><input id="projectProfileRepo" placeholder="git@github.com:org/game.git" required></label>
               <div class="form-grid">
-                <label>默认分支<input id="projectProfileBranch" value="main"></label>
+                <label><span id="projectProfileBranchLabel">默认分支</span><input id="projectProfileBranch" value="main"></label>
                 <label>允许分支<input id="projectProfileAllowedBranches" value="main" placeholder="main,release/*"></label>
                 <label>默认平台
                   <select id="projectProfileDefaultPlatform">
@@ -782,7 +789,7 @@
                 <h4>推荐流程</h4>
                 <ol>
                   <li>在 Mac 或 Windows 的本地 BuildServer 里维护项目和配置。</li>
-                  <li>新增项目时填写 Git 仓库、工作区、产物目录和默认平台。</li>
+                  <li>新增项目时选择仓库类型（Git 或 Plastic SCM / 团结 DevOps），填写仓库地址、工作区、产物目录和默认平台。</li>
                   <li>新增配置时选择 iOS 或 Android，勾选“生成新的配置文件”。</li>
                   <li>配置保存后，到“打包任务”选择项目和配置，先用演练模式（dry-run），再正式打包。</li>
                   <li>如果使用 LinuxGateway，它只负责选择设备和发任务，具体配置仍在本机 BuildServer 维护。</li>
@@ -792,8 +799,8 @@
               <article>
                 <h4>项目字段</h4>
                 <dl>
-                  <dt>Git 仓库</dt>
-                  <dd>填写可 clone 的地址，例如 <code>git@github.com:org/game.git</code> 或 <code>https://github.com/org/game.git</code>。</dd>
+                  <dt>仓库类型 / 仓库地址</dt>
+                  <dd>Git：填写可 clone 的地址，例如 <code>git@github.com:org/game.git</code> 或 <code>https://github.com/org/game.git</code>。<br>Plastic SCM（含团结 DevOps 托管仓库）：填写 Plastic 存储库规格 <code>仓库名@服务器</code>，例如 <code>Notanote@tj_xxx@cloud.cn</code>；分支填写 Plastic 分支路径，例如 <code>/main/Release 3.X/Patch</code>。</dd>
                   <dt>允许分支</dt>
                   <dd>限制可打包分支，例如 <code>main</code>、<code>release/*</code>。多个用逗号隔开。</dd>
                   <dt>Workspace Root</dt>

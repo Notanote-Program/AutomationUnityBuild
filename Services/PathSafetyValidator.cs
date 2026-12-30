@@ -17,7 +17,7 @@ internal sealed class PathSafetyValidator(BuildRunContext context)
         EnsureRootsAreSafe(allowedArtifactsRoots, "allowedArtifactsRoots");
 
         RequireUnderAnyRoot(_paths.WorkspaceRoot, allowedWorkspaceRoots, "workspaceRoot");
-        RequireStrictChild(_paths.RepositoryRoot, [_paths.WorkspaceRoot], "Git 仓库目录");
+        RequireStrictChild(_paths.RepositoryRoot, [_paths.WorkspaceRoot], "仓库目录");
         RequireUnderAnyRoot(_paths.UnityProjectRoot, [_paths.RepositoryRoot], "Unity 工程目录");
 
         RequireUnderAnyRoot(_paths.ArtifactsRoot, allowedArtifactsRoots, "artifactsRoot");

@@ -13,6 +13,13 @@ public class ProjectProfile : ViewModelBase
         set => Set(ref _name, value);
     }
 
+    private string _repositoryType = "git";
+    public string RepositoryType
+    {
+        get => _repositoryType;
+        set => Set(ref _repositoryType, value);
+    }
+
     private string _repositoryUrl = "";
     public string RepositoryUrl
     {
@@ -96,6 +103,7 @@ public class ProjectProfile : ViewModelBase
         {
             Id = Id,
             Name = Name,
+            RepositoryType = RepositoryType,
             RepositoryUrl = RepositoryUrl,
             Branch = Branch,
             ProjectDirectoryName = ProjectDirectoryName,

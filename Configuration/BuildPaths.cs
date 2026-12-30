@@ -83,6 +83,15 @@ internal sealed record BuildPaths(
             return config.ProjectDirectoryName.Trim();
         }
 
+        if (RepositoryTypes.IsPlastic(config.RepositoryType))
+        {
+            string plasticName = PlasticRepositorySpec.DeriveDirectoryName(config.RepositoryUrl);
+            if (!string.IsNullOrWhiteSpace(plasticName))
+            {
+                return plasticName;
+            }
+        }
+
         string url = config.RepositoryUrl.TrimEnd('/', '\\');
         string lastPart = url.Split('/', '\\', ':').Last();
         return lastPart.EndsWith(".git", StringComparison.OrdinalIgnoreCase)

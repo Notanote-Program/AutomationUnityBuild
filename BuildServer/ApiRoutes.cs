@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AutomationUnityBuildIOS;
 using BuildServer.Persistence;
 using BuildServer.Security;
 using BuildServer.Services;
@@ -200,6 +201,7 @@ public static class ApiRoutes
                     Id = Ids.New("pp"),
                     ProjectRecordId = project.Id,
                     Name = project.Name,
+                    RepositoryType = RepositoryTypes.Normalize(project.RepositoryType),
                     RepositoryUrl = project.RepositoryUrl,
                     DefaultBranch = project.DefaultBranch,
                     AllowedBranches = project.AllowedBranches,
@@ -376,7 +378,7 @@ public static class ApiRoutes
         }
         catch (UnauthorizedAccessException)
         {
-            return Results.Forbid();
+            return ApiDiagnostics.Forbidden(context);
         }
         catch (Exception ex) when (IsClientInputError(ex))
         {
@@ -436,7 +438,7 @@ public static class ApiRoutes
         }
         catch (UnauthorizedAccessException)
         {
-            return Results.Forbid();
+            return ApiDiagnostics.Forbidden(context);
         }
         catch (Exception ex) when (IsClientInputError(ex))
         {
@@ -485,7 +487,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -495,7 +497,11 @@ public static class ApiRoutes
             {
                 Id = Ids.New("prj"),
                 Name = Required(request.Name, "项目名称"),
-                RepositoryUrl = ValidateGitUrl(Required(request.RepositoryUrl, "Git 仓库"), options),
+                RepositoryType = NormalizeRepositoryType(request.RepositoryType),
+                RepositoryUrl = ValidateRepositoryUrl(
+                    Required(request.RepositoryUrl, RepositoryTypes.IsPlastic(request.RepositoryType) ? "Plastic SCM 仓库规格" : "Git 仓库"),
+                    request.RepositoryType,
+                    options),
                 DefaultBranch = string.IsNullOrWhiteSpace(request.DefaultBranch) ? "main" : request.DefaultBranch.Trim(),
                 AllowedBranches = request.AllowedBranches?.Where(value => !string.IsNullOrWhiteSpace(value)).Select(value => value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? ["main"],
                 WorkspaceRoot = ValidatePathUnderAllowedRoots(Required(request.WorkspaceRoot, "工作区目录"), options.AllowedWorkspaceRoots, "工作区目录"),
@@ -533,8 +539,8 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!CanAccessProject(user, request.ProjectId)) return Results.Forbid();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!CanAccessProject(user, request.ProjectId)) return ApiDiagnostics.Forbidden(context);
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -582,8 +588,8 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!CanAccessProject(user, request.ProjectId)) return Results.Forbid();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!CanAccessProject(user, request.ProjectId)) return ApiDiagnostics.Forbidden(context);
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -641,7 +647,7 @@ public static class ApiRoutes
         }
         catch (UnauthorizedAccessException)
         {
-            return Results.Forbid();
+            return ApiDiagnostics.Forbidden(context);
         }
         catch (Exception ex) when (IsClientInputError(ex))
         {
@@ -653,13 +659,13 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
             BuildConfigRecord config = await database.ReadAsync(db => db.Configs.FirstOrDefault(config => config.Id == configId))
                 ?? throw new FileNotFoundException("配置不存在。");
-            if (!CanAccessProject(user, config.ProjectId)) return Results.Forbid();
+            if (!CanAccessProject(user, config.ProjectId)) return ApiDiagnostics.Forbidden(context);
             string configPath = ValidatePathUnderAllowedRoots(config.ConfigPath, options.AllowedConfigRoots, "配置文件路径");
             if (!File.Exists(configPath))
             {
@@ -680,8 +686,8 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!CanAccessProject(user, request.ProjectId)) return Results.Forbid();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!CanAccessProject(user, request.ProjectId)) return ApiDiagnostics.Forbidden(context);
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -731,7 +737,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -769,7 +775,7 @@ public static class ApiRoutes
         }
         catch (UnauthorizedAccessException)
         {
-            return Results.Forbid();
+            return ApiDiagnostics.Forbidden(context);
         }
         catch (Exception ex) when (IsClientInputError(ex))
         {
@@ -781,7 +787,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -828,7 +834,7 @@ public static class ApiRoutes
         }
         catch (UnauthorizedAccessException)
         {
-            return Results.Forbid();
+            return ApiDiagnostics.Forbidden(context);
         }
         catch (Exception ex) when (IsClientInputError(ex))
         {
@@ -844,7 +850,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanBuild(user)) return Results.Forbid();
+        if (!AuthService.CanBuild(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -853,7 +859,7 @@ public static class ApiRoutes
         }
         catch (UnauthorizedAccessException)
         {
-            return Results.Forbid();
+            return ApiDiagnostics.Forbidden(context);
         }
         catch (Exception ex) when (IsClientInputError(ex))
         {
@@ -880,7 +886,7 @@ public static class ApiRoutes
         if (user is null) return Results.Unauthorized();
         BuildJobRecord? job = await database.ReadAsync(db => db.Jobs.FirstOrDefault(job => job.Id == jobId));
         if (job is null) return Results.NotFound();
-        if (!CanAccessProject(user, job.ProjectId)) return Results.Forbid();
+        if (!CanAccessProject(user, job.ProjectId)) return ApiDiagnostics.Forbidden(context);
         return Results.Ok(job);
     }
 
@@ -890,7 +896,7 @@ public static class ApiRoutes
         if (user is null) return Results.Unauthorized();
         BuildJobRecord? job = await database.ReadAsync(db => db.Jobs.FirstOrDefault(job => job.Id == jobId));
         if (job is null) return Results.NotFound();
-        if (!CanAccessProject(user, job.ProjectId)) return Results.Forbid();
+        if (!CanAccessProject(user, job.ProjectId)) return ApiDiagnostics.Forbidden(context);
         SetNoStoreHeaders(context);
         if (!File.Exists(job.WorkerLogPath)) return Results.Ok("");
         string log = full
@@ -908,7 +914,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanBuild(user)) return Results.Forbid();
+        if (!AuthService.CanBuild(user)) return ApiDiagnostics.Forbidden(context);
 
         bool canceled = await queue.CancelQueuedAsync(jobId, user) || await worker.CancelRunningAsync(jobId, user);
         return canceled ? Results.Ok(new { canceled = true }) : Results.NotFound();
@@ -928,7 +934,7 @@ public static class ApiRoutes
         });
 
         if (job is null) return Results.NotFound();
-        if (!CanAccessProject(user, job.ProjectId)) return Results.Forbid();
+        if (!CanAccessProject(user, job.ProjectId)) return ApiDiagnostics.Forbidden(context);
         return Results.Ok(artifacts);
     }
 
@@ -941,7 +947,7 @@ public static class ApiRoutes
         BuildJobRecord? job = await database.ReadAsync(db => db.Jobs.FirstOrDefault(job => job.Id == artifact.JobId));
         if (job is null || !CanAccessProject(user, job.ProjectId) || !IsAllowedArtifactPath(artifact.Path, job, options))
         {
-            return Results.Forbid();
+            return ApiDiagnostics.Forbidden(context);
         }
 
         if (File.Exists(artifact.Path))
@@ -965,7 +971,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
         return Results.Ok(await database.ReadAsync(db => db.AuditLogs.OrderByDescending(item => item.CreatedAt).Take(200).ToList()));
     }
 
@@ -980,7 +986,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.IsAdmin(user)) return Results.Forbid();
+        if (!AuthService.IsAdmin(user)) return ApiDiagnostics.Forbidden(context);
 
         WorkerNodeRecord worker = await database.UpdateAsync(db =>
         {
@@ -1066,7 +1072,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.IsAdmin(user)) return Results.Forbid();
+        if (!AuthService.IsAdmin(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1120,7 +1126,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         return Results.Ok(await database.ReadAsync(db =>
         {
@@ -1148,7 +1154,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1209,7 +1215,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1271,7 +1277,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
         return Results.Ok(await database.ReadAsync(db => db.NotificationContacts
             .OrderBy(contact => contact.Title)
             .ThenBy(contact => contact.Email)
@@ -1282,7 +1288,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1325,7 +1331,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1364,7 +1370,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1389,7 +1395,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         return Results.Ok(await database.ReadAsync(db =>
         {
@@ -1414,7 +1420,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         return Results.Ok(await database.ReadAsync(db =>
         {
@@ -1445,7 +1451,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         (bool success, string error) = await cleanupService.DeleteJobStorageAsync(jobId, user);
         return success ? Results.Ok(new { deleted = true }) : Results.NotFound(new { error });
@@ -1455,7 +1461,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         (int deleted, List<string> errors) = await cleanupService.BatchDeleteAsync(request.JobIds, user);
         return Results.Ok(new { deleted, errors });
@@ -1467,7 +1473,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
         return Results.Ok(await database.ReadAsync(db => db.ProjectProfiles.OrderBy(p => p.Name).ToList()));
     }
 
@@ -1475,13 +1481,14 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
             ProjectProfileRecord profile = await database.UpdateAsync(db =>
             {
-                string repoUrl = ValidateGitUrl(Required(request.RepositoryUrl, "Git 仓库"), options);
+                string repositoryType = NormalizeRepositoryType(request.RepositoryType);
+                string repoUrl = ValidateRepositoryUrl(Required(request.RepositoryUrl, RepositoryTypes.IsPlastic(repositoryType) ? "Plastic SCM 仓库规格" : "Git 仓库"), repositoryType, options);
                 string workspaceRoot = ValidatePathUnderAllowedRoots(
                     string.IsNullOrWhiteSpace(request.WorkspaceRoot) ? "~/UnityBuildWorkspace" : request.WorkspaceRoot.Trim(),
                     options.AllowedWorkspaceRoots, "工作区目录");
@@ -1493,6 +1500,7 @@ public static class ApiRoutes
                 {
                     Id = Ids.New("prj"),
                     Name = Required(request.Name, "项目名称"),
+                    RepositoryType = repositoryType,
                     RepositoryUrl = repoUrl,
                     DefaultBranch = string.IsNullOrWhiteSpace(request.DefaultBranch) ? "main" : request.DefaultBranch.Trim(),
                     AllowedBranches = request.AllowedBranches?.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? ["main"],
@@ -1509,6 +1517,7 @@ public static class ApiRoutes
                     Id = Ids.New("pp"),
                     ProjectRecordId = project.Id,
                     Name = project.Name,
+                    RepositoryType = project.RepositoryType,
                     RepositoryUrl = project.RepositoryUrl,
                     DefaultBranch = project.DefaultBranch,
                     AllowedBranches = project.AllowedBranches,
@@ -1535,7 +1544,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1544,7 +1553,8 @@ public static class ApiRoutes
                 ProjectProfileRecord? profile = db.ProjectProfiles.FirstOrDefault(p => p.Id == profileId)
                     ?? throw new FileNotFoundException("项目不存在。");
 
-                string repoUrl = ValidateGitUrl(Required(request.RepositoryUrl, "Git 仓库"), options);
+                string repositoryType = NormalizeRepositoryType(request.RepositoryType);
+                string repoUrl = ValidateRepositoryUrl(Required(request.RepositoryUrl, RepositoryTypes.IsPlastic(repositoryType) ? "Plastic SCM 仓库规格" : "Git 仓库"), repositoryType, options);
                 string workspaceRoot = ValidatePathUnderAllowedRoots(
                     string.IsNullOrWhiteSpace(request.WorkspaceRoot) ? "~/UnityBuildWorkspace" : request.WorkspaceRoot.Trim(),
                     options.AllowedWorkspaceRoots, "工作区目录");
@@ -1553,6 +1563,7 @@ public static class ApiRoutes
                     options.AllowedArtifactsRoots, "产物目录");
 
                 profile.Name = Required(request.Name, "项目名称");
+                profile.RepositoryType = repositoryType;
                 profile.RepositoryUrl = repoUrl;
                 profile.DefaultBranch = string.IsNullOrWhiteSpace(request.DefaultBranch) ? "main" : request.DefaultBranch.Trim();
                 profile.AllowedBranches = request.AllowedBranches?.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? ["main"];
@@ -1566,6 +1577,7 @@ public static class ApiRoutes
                 if (project is not null)
                 {
                     project.Name = profile.Name;
+                    project.RepositoryType = repositoryType;
                     project.RepositoryUrl = repoUrl;
                     project.DefaultBranch = profile.DefaultBranch;
                     project.AllowedBranches = profile.AllowedBranches;
@@ -1590,7 +1602,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1631,7 +1643,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
         return Results.Ok(await database.ReadAsync(db => db.CertificateProfiles.OrderBy(c => c.Name).ToList()));
     }
 
@@ -1639,7 +1651,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1687,7 +1699,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1731,7 +1743,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1757,7 +1769,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
         return Results.Ok(await database.ReadAsync(db => db.SigningProfiles.OrderBy(s => s.Name).ToList()));
     }
 
@@ -1765,7 +1777,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1802,7 +1814,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1835,7 +1847,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1861,7 +1873,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
         return Results.Ok(await database.ReadAsync(db => db.UnityProjectProfiles.OrderBy(u => u.Name).ToList()));
     }
 
@@ -1869,7 +1881,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1900,7 +1912,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1927,7 +1939,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1960,7 +1972,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -1994,7 +2006,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -2024,7 +2036,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -2048,7 +2060,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -2090,7 +2102,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -2160,7 +2172,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.CanManage(user)) return Results.Forbid();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
 
         string[]? categories = await context.Request.ReadFromJsonAsync<string[]>();
         if (categories is null || categories.Length == 0)
@@ -2254,7 +2266,7 @@ public static class ApiRoutes
     {
         CurrentUser? user = await auth.GetUserAsync(context);
         if (user is null) return Results.Unauthorized();
-        if (!AuthService.IsAdmin(user)) return Results.Forbid();
+        if (!AuthService.IsAdmin(user)) return ApiDiagnostics.Forbidden(context);
 
         try
         {
@@ -2691,6 +2703,31 @@ public static class ApiRoutes
         return string.Equals(user.UserName, "admin", StringComparison.OrdinalIgnoreCase);
     }
 
+    private static string NormalizeBuildProfile(string? value)
+    {
+        string path = (value ?? "").Trim().Replace('\\', '/');
+        while (path.StartsWith("./", StringComparison.Ordinal))
+        {
+            path = path[2..];
+        }
+
+        if (path.Length == 0)
+        {
+            return "";
+        }
+
+        if (!path.StartsWith("Assets/", StringComparison.Ordinal) ||
+            !path.EndsWith(".asset", StringComparison.OrdinalIgnoreCase) ||
+            path.Contains("..", StringComparison.Ordinal) ||
+            path.Contains(':'))
+        {
+            throw new InvalidOperationException(
+                "Build Profile 必须是 Unity 项目内以 Assets/ 开头、.asset 结尾的相对路径，例如 Assets/Settings/Build Profiles/AndroidRelease.asset。");
+        }
+
+        return path;
+    }
+
     private static JsonObject BuildConfigJson(ProjectRecord project, BuildConfigFileRequest request, string configName, string buildPlatform)
     {
         string projectDirectoryName = string.IsNullOrWhiteSpace(request.ProjectDirectoryName)
@@ -2702,6 +2739,7 @@ public static class ApiRoutes
         string unityBuildMethod = string.IsNullOrWhiteSpace(request.UnityBuildMethod)
             ? DefaultUnityBuildMethod(buildPlatform)
             : request.UnityBuildMethod.Trim();
+        string buildProfile = NormalizeBuildProfile(request.BuildProfile);
         string bundleVersion = string.IsNullOrWhiteSpace(request.BundleVersion) ? "1.0.0" : request.BundleVersion.Trim();
         string buildNumber = string.IsNullOrWhiteSpace(request.BuildNumber) ? "1" : request.BuildNumber.Trim();
 
@@ -2714,6 +2752,7 @@ public static class ApiRoutes
         {
             ["configName"] = configName,
             ["buildPlatform"] = buildPlatform,
+            ["repositoryType"] = RepositoryTypes.Normalize(project.RepositoryType),
             ["repositoryUrl"] = project.RepositoryUrl,
             ["allowedRepositoryUrls"] = new JsonArray(project.RepositoryUrl),
             ["branch"] = string.IsNullOrWhiteSpace(project.DefaultBranch) ? "main" : project.DefaultBranch,
@@ -2724,6 +2763,7 @@ public static class ApiRoutes
             ["unityVersion"] = (request.UnityVersion ?? "").Trim(),
             ["unityExecutablePath"] = (request.UnityExecutablePath ?? "").Trim(),
             ["unityBuildMethod"] = unityBuildMethod,
+            ["buildProfile"] = buildProfile,
             ["artifactsRoot"] = project.ArtifactsRoot,
             ["allowedArtifactsRoots"] = new JsonArray(project.ArtifactsRoot),
             ["logsDirectory"] = "",
@@ -2968,6 +3008,15 @@ public static class ApiRoutes
 
     private static string DeriveProjectDirectoryName(ProjectRecord project)
     {
+        if (RepositoryTypes.IsPlastic(project.RepositoryType))
+        {
+            string plasticName = PlasticRepositorySpec.DeriveDirectoryName(project.RepositoryUrl);
+            if (!string.IsNullOrWhiteSpace(plasticName))
+            {
+                return SafePathComponent(plasticName, "仓库目录名");
+            }
+        }
+
         string source = project.RepositoryUrl.TrimEnd('/');
         int slashIndex = Math.Max(source.LastIndexOf('/'), source.LastIndexOf(':'));
         string name = slashIndex >= 0 ? source[(slashIndex + 1)..] : project.Name;
@@ -3050,6 +3099,46 @@ public static class ApiRoutes
         return string.IsNullOrWhiteSpace(value)
             ? throw new InvalidOperationException($"{field} 不能为空。")
             : value.Trim();
+    }
+
+    private static string NormalizeRepositoryType(string? value)
+    {
+        string repositoryType = RepositoryTypes.Normalize(value);
+        if (!RepositoryTypes.IsKnown(repositoryType))
+        {
+            throw new InvalidOperationException("仓库类型只能是 git 或 plastic。");
+        }
+
+        return repositoryType;
+    }
+
+    private static string ValidateRepositoryUrl(string value, string? repositoryType, BuildServerOptions options)
+    {
+        return RepositoryTypes.IsPlastic(repositoryType)
+            ? ValidatePlasticRepository(value, options)
+            : ValidateGitUrl(value, options);
+    }
+
+    private static string ValidatePlasticRepository(string value, BuildServerOptions options)
+    {
+        string normalized = PlasticRepositorySpec.Normalize(value);
+        if (!PlasticRepositorySpec.TryParse(normalized, out _, out _))
+        {
+            throw new InvalidOperationException(
+                "Plastic SCM 仓库规格格式不正确，应为 仓库名@服务器，例如 Notanote@tj_xxx@cloud.cn 或 repo@server:8084。");
+        }
+
+        if (options.AllowedRepositoryHosts.Count > 0)
+        {
+            string host = PlasticRepositorySpec.ServerHost(normalized);
+            if (string.IsNullOrWhiteSpace(host) ||
+                !options.AllowedRepositoryHosts.Contains(host, StringComparer.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"Plastic SCM 仓库 Host 不在服务端白名单内: {host ?? "(无法识别)"}");
+            }
+        }
+
+        return normalized;
     }
 
     private static string ValidateGitUrl(string value, BuildServerOptions options)

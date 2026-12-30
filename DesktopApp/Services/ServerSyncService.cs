@@ -226,6 +226,7 @@ public sealed class ServerSyncService : IDisposable
     {
         Id = s.Id ?? Guid.NewGuid().ToString("N"),
         Name = s.Name ?? "",
+        RepositoryType = string.IsNullOrWhiteSpace(s.RepositoryType) ? "git" : s.RepositoryType!,
         RepositoryUrl = s.RepositoryUrl ?? "",
         Branch = s.DefaultBranch ?? "main",
         ProjectDirectoryName = s.ProjectDirectoryName ?? "",
@@ -242,6 +243,7 @@ public sealed class ServerSyncService : IDisposable
     private static object MapToServerProject(ProjectProfile p) => new
     {
         name = p.Name,
+        repositoryType = p.RepositoryType,
         repositoryUrl = p.RepositoryUrl,
         defaultBranch = p.Branch,
         projectDirectoryName = p.ProjectDirectoryName,
@@ -324,6 +326,7 @@ public sealed class ServerProjectProfile
 {
     public string? Id { get; set; }
     public string? Name { get; set; }
+    public string? RepositoryType { get; set; }
     public string? RepositoryUrl { get; set; }
     public string? DefaultBranch { get; set; }
     public string? ProjectDirectoryName { get; set; }

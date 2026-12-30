@@ -22,6 +22,7 @@ public class ConfigItem : ViewModelBase
     public string Platform { get => _platform; set => Set(ref _platform, value); }
     private string _configName = "";
     public string ConfigName { get => _configName; set => Set(ref _configName, value); }
+    public string RepositoryType { get; set; } = "git";
     public string RepositoryUrl { get; set; } = "";
     public string Branch { get; set; } = "";
     public string ProductName { get; set; } = "";
@@ -31,6 +32,7 @@ public class ConfigItem : ViewModelBase
     public string UnityVersion { get; set; } = "";
     public string UnityExecutablePath { get; set; } = "";
     public string UnityBuildMethod { get; set; } = "";
+    public string BuildProfile { get; set; } = "";
     public string WorkspaceRoot { get; set; } = "";
     public string ArtifactsRoot { get; set; } = "";
     public string ProjectDirectoryName { get; set; } = "";
@@ -297,6 +299,7 @@ public class ConfigPageViewModel : ViewModelBase
     {
         if (SelectedProjectProfile is null) { StatusMessage = "请先选择一个项目模板。"; return; }
         var p = SelectedProjectProfile;
+        EditConfig.RepositoryType = RepositoryTypes.Normalize(p.RepositoryType);
         if (!string.IsNullOrEmpty(p.RepositoryUrl)) EditConfig.RepositoryUrl = p.RepositoryUrl;
         if (!string.IsNullOrEmpty(p.Branch)) EditConfig.Branch = p.Branch;
         if (!string.IsNullOrEmpty(p.ProjectDirectoryName)) EditConfig.ProjectDirectoryName = p.ProjectDirectoryName;
@@ -414,6 +417,7 @@ public class ConfigPageViewModel : ViewModelBase
             var root = doc.RootElement;
             item.Platform = GetString(root, "buildPlatform");
             item.ConfigName = GetString(root, "configName");
+            item.RepositoryType = RepositoryTypes.Normalize(GetString(root, "repositoryType"));
             item.RepositoryUrl = GetString(root, "repositoryUrl");
             item.Branch = GetString(root, "branch");
             item.ProductName = GetString(root, "productName");
@@ -423,6 +427,7 @@ public class ConfigPageViewModel : ViewModelBase
             item.UnityVersion = GetString(root, "unityVersion");
             item.UnityExecutablePath = GetString(root, "unityExecutablePath");
             item.UnityBuildMethod = GetString(root, "unityBuildMethod");
+            item.BuildProfile = GetString(root, "buildProfile");
             item.WorkspaceRoot = GetString(root, "workspaceRoot");
             item.ArtifactsRoot = GetString(root, "artifactsRoot");
             item.ProjectDirectoryName = GetString(root, "projectDirectoryName");
@@ -513,6 +518,7 @@ public class ConfigPageViewModel : ViewModelBase
             {
                 ["configName"] = EditConfig.ConfigName ?? "",
                 ["buildPlatform"] = EditConfig.Platform ?? "ios",
+                ["repositoryType"] = RepositoryTypes.Normalize(EditConfig.RepositoryType),
                 ["repositoryUrl"] = EditConfig.RepositoryUrl ?? "",
                 ["allowedRepositoryUrls"] = new JsonArray(EditConfig.RepositoryUrl ?? ""),
                 ["branch"] = EditConfig.Branch ?? "main",
@@ -527,6 +533,7 @@ public class ConfigPageViewModel : ViewModelBase
                       : EditConfig.Platform == "tiktok" ? DefaultUnityBuildMethods.Tiktok
                       : DefaultUnityBuildMethods.Ios)
                     : EditConfig.UnityBuildMethod,
+                ["buildProfile"] = (EditConfig.BuildProfile ?? "").Trim(),
                 ["artifactsRoot"] = EditConfig.ArtifactsRoot ?? "~/UnityBuildArtifacts",
                 ["allowedArtifactsRoots"] = new JsonArray(EditConfig.ArtifactsRoot ?? "~/UnityBuildArtifacts"),
                 ["logsDirectory"] = "",
@@ -733,6 +740,7 @@ public class ConfigPageViewModel : ViewModelBase
             DisplayPath = src.DisplayPath,
             Platform = src.Platform,
             ConfigName = src.ConfigName,
+            RepositoryType = src.RepositoryType,
             RepositoryUrl = src.RepositoryUrl,
             Branch = src.Branch,
             ProductName = src.ProductName,
@@ -742,6 +750,7 @@ public class ConfigPageViewModel : ViewModelBase
             UnityVersion = src.UnityVersion,
             UnityExecutablePath = src.UnityExecutablePath,
             UnityBuildMethod = src.UnityBuildMethod,
+            BuildProfile = src.BuildProfile,
             WorkspaceRoot = src.WorkspaceRoot,
             ArtifactsRoot = src.ArtifactsRoot,
             ProjectDirectoryName = src.ProjectDirectoryName,

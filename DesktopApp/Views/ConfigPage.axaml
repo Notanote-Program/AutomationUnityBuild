@@ -144,12 +144,19 @@
 
           <!-- 项目信息（应用项目模板后隐藏） -->
           <StackPanel Spacing="10" IsVisible="{Binding ShowProjectFields}">
-            <Grid ColumnDefinitions="*,*" Margin="0">
+            <Grid ColumnDefinitions="*,*,*" Margin="0">
               <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                <TextBlock Classes="FieldLabel" Text="Git 仓库地址" />
-                <TextBox Text="{Binding EditConfig.RepositoryUrl}" Watermark="git@github.com:org/game.git" />
+                <TextBlock Classes="FieldLabel" Text="仓库类型" />
+                <ComboBox SelectedItem="{Binding EditConfig.RepositoryType}">
+                  <x:String>git</x:String>
+                  <x:String>plastic</x:String>
+                </ComboBox>
               </StackPanel>
-              <StackPanel Grid.Column="1" Margin="8,0,0,0">
+              <StackPanel Grid.Column="1" Margin="8,0,8,0">
+                <TextBlock Classes="FieldLabel" Text="仓库地址（Git URL / Plastic 规格）" />
+                <TextBox Text="{Binding EditConfig.RepositoryUrl}" Watermark="git@github.com:org/game.git 或 Notanote@tj_xxx@cloud.cn" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Margin="8,0,0,0">
                 <TextBlock Classes="FieldLabel" Text="项目目录名" />
                 <TextBox Text="{Binding EditConfig.ProjectDirectoryName}" Watermark="留空自动推断" />
               </StackPanel>
@@ -188,6 +195,10 @@
                 <TextBox Text="{Binding EditConfig.UnityBuildMethod}" Watermark="留空自动推断" />
               </StackPanel>
             </Grid>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="FieldLabel" Text="Build Profile（Unity 6000+，可选）" />
+              <TextBox Text="{Binding EditConfig.BuildProfile}" Watermark="Assets/Settings/Build Profiles/AndroidRelease.asset，留空使用传统场景列表" />
+            </StackPanel>
             <Grid ColumnDefinitions="*,*,*" Margin="0">
               <StackPanel Grid.Column="0" Margin="0,0,8,0">
                 <TextBlock Classes="FieldLabel" Text="Bundle Identifier" />

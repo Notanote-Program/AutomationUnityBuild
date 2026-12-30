@@ -111,17 +111,33 @@ internal static class ConfigEditor
             config.AppStoreConnectApiIssuerId = AskString("App Store Connect Issuer ID", config.AppStoreConnectApiIssuerId);
             return true;
         }) { IsVisible = config => config.IsIos },
+        new(66, "Git 和 Unity", "Repository Type", config => Display(RepositoryTypes.Normalize(config.RepositoryType)), config =>
+        {
+            config.RepositoryType = ConsolePrompts.AskChoice("Repository Type (git / plastic，plastic 指 Unity VCS / Plastic SCM 含团结 DevOps)", ["git", "plastic"], Default(RepositoryTypes.Normalize(config.RepositoryType), RepositoryTypes.Git));
+            Console.WriteLine(config.RepositoryType == RepositoryTypes.Plastic
+                ? "repositoryUrl 需填 Plastic 仓库规格（仓库名@服务器，例如 Notanote@tj_xxx@cloud.cn），branch 填 Plastic 分支路径（例如 /main/Release 3.X/Patch）。"
+                : "repositoryUrl 需填 git clone 地址，branch 填 Git 分支名。");
+            return true;
+        }),
         new(13, "Git 和 Unity", "Repository Url", config => Display(config.RepositoryUrl), config =>
         {
-            config.RepositoryUrl = AskRepositoryUrl(config.RepositoryUrl);
-            if (!config.AllowedRepositoryUrls.Select(GitRepositoryUrl.CanonicalKey)
-                .Contains(GitRepositoryUrl.CanonicalKey(config.RepositoryUrl), StringComparer.OrdinalIgnoreCase))
+            config.RepositoryUrl = AskRepositoryUrl(config.RepositoryType, config.RepositoryUrl);
+            Func<string, string> canonicalKey = RepositoryTypes.IsPlastic(config.RepositoryType)
+                ? PlasticRepositorySpec.CanonicalKey
+                : GitRepositoryUrl.CanonicalKey;
+            if (!config.AllowedRepositoryUrls.Select(canonicalKey)
+                .Contains(canonicalKey(config.RepositoryUrl), StringComparer.OrdinalIgnoreCase))
             {
                 config.AllowedRepositoryUrls = [..config.AllowedRepositoryUrls, config.RepositoryUrl];
             }
 
             return true;
         }),
+        new(67, "Git 和 Unity", "Plastic Executable Path", config => Display(config.PlasticExecutablePath), config =>
+        {
+            config.PlasticExecutablePath = AskString("Plastic SCM 客户端 cm 完整路径（留空按 PATH / 默认安装目录自动查找）", config.PlasticExecutablePath);
+            return true;
+        }) { IsVisible = config => RepositoryTypes.IsPlastic(config.RepositoryType) },
         new(14, "Git 和 Unity", "Branch", config => Display(config.Branch), config =>
         {
             config.Branch = AskRequiredWithDefault("Branch", config.Branch);
@@ -150,6 +166,12 @@ internal static class ConfigEditor
         new(19, "Git 和 Unity", "Unity Build Method", config => Display(config.UnityBuildMethod), config =>
         {
             config.UnityBuildMethod = AskRequiredWithDefault("Unity Build Method", config.UnityBuildMethod);
+            return true;
+        }),
+        new(68, "Git 和 Unity", "Build Profile", config => Display(config.BuildProfile), config =>
+        {
+            Console.WriteLine("Unity 6000+ Build Profile 资产路径，格式为 Assets/...asset；留空使用传统 Build Settings 场景列表。");
+            config.BuildProfile = AskString("Build Profile", config.BuildProfile).Replace('\\', '/');
             return true;
         }),
         new(20, "路径和清理策略", "Workspace Root", config => Display(config.WorkspaceRoot), config =>
@@ -413,6 +435,7 @@ internal static class ConfigEditor
         Console.WriteLine("----- 当前配置摘要 -----");
         Console.WriteLine($"配置名称: {Display(config.ConfigName)}");
         Console.WriteLine($"配置文件: {fullPath}");
+        Console.WriteLine($"仓库类型: {(RepositoryTypes.IsPlastic(config.RepositoryType) ? "Plastic SCM / Unity VCS" : "Git")}");
         Console.WriteLine($"仓库: {config.RepositoryUrl} [{config.Branch}]");
         Console.WriteLine($"Unity 工程: {config.ProjectDirectoryName}/{config.UnityProjectRelativePath}");
         Console.WriteLine($"Unity: {(string.IsNullOrWhiteSpace(config.UnityExecutablePath) ? config.UnityVersion : config.UnityExecutablePath)}");
@@ -497,15 +520,29 @@ internal static class ConfigEditor
         }
     }
 
-    private static string AskRepositoryUrl(string currentValue)
+    private static string AskRepositoryUrl(string repositoryType, string currentValue)
     {
+        bool plastic = RepositoryTypes.IsPlastic(repositoryType);
         while (true)
         {
-            string value = AskRequiredWithDefault("Git 仓库地址", currentValue);
-            string normalized = ConfigValueNormalizer.NormalizeRepositoryUrl(value);
+            string value = AskRequiredWithDefault(plastic ? "Plastic SCM 仓库规格 (仓库名@服务器)" : "Git 仓库地址", currentValue);
+            string normalized = plastic
+                ? PlasticRepositorySpec.Normalize(value)
+                : ConfigValueNormalizer.NormalizeRepositoryUrl(value);
             if (normalized != value.Trim())
             {
                 Console.WriteLine($"已整理为: {normalized}");
+            }
+
+            if (plastic)
+            {
+                if (PlasticRepositorySpec.TryParse(normalized, out _, out _))
+                {
+                    return normalized;
+                }
+
+                Console.WriteLine("Plastic SCM 仓库规格格式不正确，请填写 仓库名@服务器，例如 Notanote@tj_xxx@cloud.cn 或 repo@server:8084。");
+                continue;
             }
 
             if (normalized.Any(char.IsWhiteSpace) || normalized.Contains('[') || normalized.Contains(']'))

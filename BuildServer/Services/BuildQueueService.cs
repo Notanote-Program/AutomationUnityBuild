@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AutomationUnityBuildIOS;
 using BuildServer.Persistence;
 using BuildServer.Security;
 
@@ -221,6 +222,7 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
 
         json["configName"] = config.Name;
         json["buildPlatform"] = string.IsNullOrWhiteSpace(config.BuildPlatform) ? BuildPlatforms.Ios : config.BuildPlatform;
+        json["repositoryType"] = RepositoryTypes.Normalize(project.RepositoryType);
         json["repositoryUrl"] = project.RepositoryUrl;
         json["allowedRepositoryUrls"] = new JsonArray(project.RepositoryUrl);
         json["branch"] = branch;

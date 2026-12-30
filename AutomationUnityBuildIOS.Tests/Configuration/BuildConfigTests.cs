@@ -342,4 +342,37 @@ public class BuildConfigTests
         config.GooglePlayPackageName = "";
         Assert.Equal("com.company.game", config.EffectiveGooglePlayPackageName());
     }
+
+    [Fact]
+    public void DefaultRepositoryType_IsGit()
+    {
+        BuildConfig config = CreateValidIosConfig();
+        Assert.Equal(RepositoryTypes.Git, RepositoryTypes.Normalize(config.RepositoryType));
+    }
+
+    [Fact]
+    public void Validate_ValidPlasticConfig_DoesNotThrow()
+    {
+        BuildConfig config = CreateValidAndroidConfig();
+        config.RepositoryType = RepositoryTypes.Plastic;
+        config.RepositoryUrl = "Notanote@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn";
+        config.Branch = "/main/Release 3.X/Patch";
+        config.EnsureValid();
+    }
+
+    [Fact]
+    public void Validate_PlasticConfigWithGitUrl_Throws()
+    {
+        BuildConfig config = CreateValidIosConfig();
+        config.RepositoryType = RepositoryTypes.Plastic;
+        Assert.Throws<InvalidOperationException>(() => config.EnsureValid());
+    }
+
+    [Fact]
+    public void Validate_UnknownRepositoryType_Throws()
+    {
+        BuildConfig config = CreateValidIosConfig();
+        config.RepositoryType = "svn";
+        Assert.Throws<InvalidOperationException>(() => config.EnsureValid());
+    }
 }

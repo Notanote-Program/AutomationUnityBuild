@@ -1,3 +1,5 @@
+using AutomationUnityBuildIOS;
+
 namespace BuildServer;
 
 public sealed class BuildServerDatabase
@@ -44,6 +46,7 @@ public sealed class ProjectProfileRecord
     public string Id { get; set; } = "";
     public string ProjectRecordId { get; set; } = "";
     public string Name { get; set; } = "";
+    public string RepositoryType { get; set; } = RepositoryTypes.Git;
     public string RepositoryUrl { get; set; } = "";
     public string DefaultBranch { get; set; } = "main";
     public List<string> AllowedBranches { get; set; } = ["main"];
@@ -144,6 +147,7 @@ public sealed class ProjectRecord
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
+    public string RepositoryType { get; set; } = RepositoryTypes.Git;
     public string RepositoryUrl { get; set; } = "";
     public string DefaultBranch { get; set; } = "main";
     public List<string> AllowedBranches { get; set; } = ["main"];
@@ -309,7 +313,8 @@ public sealed record ProjectRequest(
     string WorkspaceRoot,
     string ArtifactsRoot,
     string? DefaultBuildPlatform,
-    string? Description);
+    string? Description,
+    string? RepositoryType = null);
 
 public sealed record BuildConfigRequest(string ProjectId, string Name, string ConfigPath, string? BuildPlatform = null, bool AllowMcpBuild = false);
 
@@ -323,6 +328,7 @@ public sealed record BuildConfigFileRequest(
     string? UnityVersion,
     string? UnityExecutablePath,
     string? UnityBuildMethod,
+    string? BuildProfile,
     string? ProductName,
     string? BundleIdentifier,
     string? BundleVersion,
@@ -419,7 +425,8 @@ public sealed record ProjectProfileRequest(
     string? Description = null,
     string? ProjectDirectoryName = null,
     string? WorkspaceRoot = null,
-    string? ArtifactsRoot = null);
+    string? ArtifactsRoot = null,
+    string? RepositoryType = null);
 
 public sealed record UnityProjectProfileRequest(
     string Name,

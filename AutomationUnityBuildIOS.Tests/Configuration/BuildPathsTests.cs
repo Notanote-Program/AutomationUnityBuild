@@ -416,4 +416,24 @@ public class BuildPathsTests
         BuildPaths paths = BuildPaths.Create(config);
         Assert.EndsWith("mygame", paths.RepositoryRoot);
     }
+
+    [Fact]
+    public void Create_ProjectDirectoryNameInferredFromPlasticSpec_WhenEmpty()
+    {
+        BuildConfig config = new()
+        {
+            BuildPlatform = "android",
+            RepositoryType = RepositoryTypes.Plastic,
+            RepositoryUrl = "Notanote@tj_6c98aeac_9a28_4a5c_88f5_90db1804437e@cloud.cn",
+            Branch = "/main/Release 3.X/Patch",
+            WorkspaceRoot = TestHelpers.CreateTempDir(),
+            ProjectDirectoryName = "",
+            UnityProjectRelativePath = ".",
+            UnityVersion = "6000.6.4f1",
+            ArtifactsRoot = TestHelpers.CreateTempDir()
+        };
+
+        BuildPaths paths = BuildPaths.Create(config);
+        Assert.EndsWith("Notanote", paths.RepositoryRoot);
+    }
 }

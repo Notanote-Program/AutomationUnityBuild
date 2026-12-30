@@ -10,8 +10,10 @@ internal sealed partial class BuildConfig
 
     public string ConfigName { get; set; } = "";
     public string BuildPlatform { get; set; } = BuildPlatforms.Ios;
+    public string RepositoryType { get; set; } = RepositoryTypes.Git;
     public string RepositoryUrl { get; set; } = "";
     public List<string> AllowedRepositoryUrls { get; set; } = [];
+    public string PlasticExecutablePath { get; set; } = "";
     public string Branch { get; set; } = "main";
     public string WorkspaceRoot { get; set; } = "~/UnityBuildWorkspace";
     public List<string> AllowedWorkspaceRoots { get; set; } = [];
@@ -21,6 +23,7 @@ internal sealed partial class BuildConfig
     public string UnityVersion { get; set; } = "";
     public string UnityExecutablePath { get; set; } = "";
     public string UnityBuildMethod { get; set; } = "";
+    public string BuildProfile { get; set; } = "";
 
     public string ArtifactsRoot { get; set; } = "~/UnityBuildArtifacts/UnityGame";
     public List<string> AllowedArtifactsRoots { get; set; } = [];
@@ -137,8 +140,12 @@ internal sealed partial class BuildConfig
     {
         ConfigName ??= "";
         BuildPlatform = NormalizeChoice(BuildPlatform, BuildPlatforms.Ios);
-        RepositoryUrl = ConfigValueNormalizer.NormalizeRepositoryUrl(RepositoryUrl ?? "");
+        RepositoryType = RepositoryTypes.Normalize(RepositoryType);
+        RepositoryUrl = RepositoryTypes.IsPlastic(RepositoryType)
+            ? PlasticRepositorySpec.Normalize(RepositoryUrl ?? "")
+            : ConfigValueNormalizer.NormalizeRepositoryUrl(RepositoryUrl ?? "");
         AllowedRepositoryUrls = NormalizeRepositoryList(AllowedRepositoryUrls);
+        PlasticExecutablePath = (PlasticExecutablePath ?? "").Trim();
         Branch ??= "";
         WorkspaceRoot ??= "";
         AllowedWorkspaceRoots = NormalizePathList(AllowedWorkspaceRoots);
@@ -149,6 +156,7 @@ internal sealed partial class BuildConfig
         UnityBuildMethod = string.IsNullOrWhiteSpace(UnityBuildMethod)
             ? DefaultUnityBuildMethod()
             : UnityBuildMethod.Trim();
+        BuildProfile = NormalizeBuildProfile(BuildProfile);
         ArtifactsRoot ??= "";
         AllowedArtifactsRoots = NormalizePathList(AllowedArtifactsRoots);
         XcodeOutputDirectory ??= "";
@@ -197,6 +205,17 @@ internal sealed partial class BuildConfig
             : TiktokApiEndpoint.Trim();
     }
 
+    private static string NormalizeBuildProfile(string? value)
+    {
+        string path = (value ?? "").Trim().Replace('\\', '/');
+        while (path.StartsWith("./", StringComparison.Ordinal))
+        {
+            path = path[2..];
+        }
+
+        return path;
+    }
+
     private static List<string> NormalizeRepositoryList(List<string>? values)
     {
         return NormalizeStringList(values)
@@ -234,9 +253,21 @@ internal sealed partial class BuildConfig
             throw new InvalidOperationException("配置 buildPlatform 必须是 ios 或 android。");
         }
 
+        if (!RepositoryTypes.IsKnown(RepositoryType))
+        {
+            throw new InvalidOperationException("配置 repositoryType 只能是 git 或 plastic。");
+        }
+
         if (string.IsNullOrWhiteSpace(RepositoryUrl))
         {
             throw new InvalidOperationException("配置 repositoryUrl 不能为空。");
+        }
+
+        if (RepositoryTypes.IsPlastic(RepositoryType) &&
+            !PlasticRepositorySpec.TryParse(RepositoryUrl, out _, out _))
+        {
+            throw new InvalidOperationException(
+                "配置 repositoryUrl 是 Plastic SCM / Unity VCS 存储库规格，格式应为 仓库名@服务器，例如 Notanote@tj_xxx@cloud.cn 或 repo@server:8084。");
         }
 
         if (string.IsNullOrWhiteSpace(Branch))
@@ -257,6 +288,18 @@ internal sealed partial class BuildConfig
         if (string.IsNullOrWhiteSpace(UnityBuildMethod))
         {
             throw new InvalidOperationException("配置 unityBuildMethod 不能为空。");
+        }
+
+        if (!string.IsNullOrWhiteSpace(BuildProfile))
+        {
+            if (!BuildProfile.StartsWith("Assets/", StringComparison.Ordinal) ||
+                !BuildProfile.EndsWith(".asset", StringComparison.OrdinalIgnoreCase) ||
+                BuildProfile.Contains("..", StringComparison.Ordinal) ||
+                BuildProfile.Contains(':'))
+            {
+                throw new InvalidOperationException(
+                    $"配置 buildProfile 必须是 Unity 项目内以 Assets/ 开头、.asset 结尾的相对路径，例如 Assets/Settings/Build Profiles/AndroidRelease.asset，当前值是 {BuildProfile}。");
+            }
         }
 
         if (IsIos &&

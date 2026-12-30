@@ -85,6 +85,7 @@ AutomationUnityBuildIOS 是一套为 Unity 移动端项目打造的端到端自�
 | **iOS 完整链路** | Git 同步、Unity 导出 Xcode 工程、`xcodebuild archive/export`、复制 `.xcarchive` 到 Organizer | [iOS 打包](docs/usage.md#ios-打包) |
 | **App Store Connect 上传** | 通过 API Key 自动上传到 App Store Connect/TestFlight，适合无人值守流水线 | [商店上传](docs/usage.md#app-store-connect--testflight-上传) |
 | **Android APK/AAB** | 支持 `apk`、`aab`、`both` 三种构建格式，兼容 Android keystore 和版本号管理 | [Android 打包](docs/usage.md#android-打包) |
+| **Plastic SCM / 团结 DevOps 仓库** | 除 Git 外支持 Unity VCS / Plastic SCM 仓库同步（`cm` 客户端，含团结 DevOps 托管仓库），BuildServer 与 DesktopApp 可按仓库类型配置 | [使用文档](docs/usage.md) |
 | **Google Play 发布** | 使用 Service Account 调用 Google Play Publishing API，支持 track、release status 和灰度比例 | [Google Play](docs/usage.md#google-play-上传) |
 | **TikTok 小游戏** | WebGL 构建后通过 TikTok 开放平台 API 自动上传，独立 `Modules/Tiktok/` 模块 | [TikTok 打包](docs/usage.md#tiktok-小游戏打包) |
 | **BuildServer 网页平台** | 登录、项目/配置管理、任务队列、实时日志、产物下载、用户权限、审计日志、邮件通知、存储管理 | [BuildServer](docs/build-server.md) |
@@ -94,7 +95,7 @@ AutomationUnityBuildIOS 是一套为 Unity 移动端项目打造的端到端自�
 | **邮件通知** | 构建成功/失败自动发送邮件通知，支持 SMTP 465 隐式 SSL、通知联系人列表、个性化模板 | [邮件通知](docs/usage.md#邮件通知) |
 | **存储管理** | 手动清理历史产物、存储概览、批量删除，防止打包机磁盘膨胀 | [存储管理](docs/usage.md#存储管理) |
 | **配置模板** | 五类模板（项目管理/工程管理/版本管理/签名管理/证书管理），一键填充配置字段，支持服务端双向同步 | [模板管理](docs/usage.md#模板管理) |
-| **安全边界** | Git 仓库白名单、路径根目录限制、配置快照、敏感信息脱敏、登录与审计 | [架构说明](docs/architecture.md#平台化前置能力) |
+| **安全边界** | Git / Plastic 仓库白名单、路径根目录限制、配置快照、敏感信息脱敏、登录与审计 | [架构说明](docs/architecture.md#平台化前置能力) |
 | **日志与产物追溯** | 每次运行生成独立目录，保存总日志、Unity 日志、Xcode/Android 日志和配置快照 | [日志排查](docs/usage.md#日志和产物) |
 
 ---

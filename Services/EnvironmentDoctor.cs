@@ -12,7 +12,14 @@ internal sealed class EnvironmentDoctor(BuildRunContext context)
     {
         EnsureMacOrAllowed();
 
-        await _processRunner.RunAsync("git", ["--version"]);
+        if (RepositoryTypes.IsPlastic(_config.RepositoryType))
+        {
+            await CheckPlasticClientAsync();
+        }
+        else
+        {
+            await _processRunner.RunAsync("git", ["--version"]);
+        }
 
         if (!_options.SkipUnity)
         {
@@ -87,6 +94,23 @@ internal sealed class EnvironmentDoctor(BuildRunContext context)
                 _logger.Info($"Google Play Service Account JSON: {serviceAccountPath}");
             }
         }
+    }
+
+    private async Task CheckPlasticClientAsync()
+    {
+        if (!PlasticClientLocator.TryLocate(_config, out string cmExecutable, out string error))
+        {
+            if (!_options.DryRun)
+            {
+                throw new FileNotFoundException(error);
+            }
+
+            _logger.Warn($"[dry-run] {error}");
+            return;
+        }
+
+        _logger.Info($"Plastic SCM 客户端: {cmExecutable}");
+        await _processRunner.RunAsync(cmExecutable, ["version"]);
     }
 
     public void EnsureMacOrAllowed()
