@@ -157,6 +157,26 @@ BuildAutomation.TapTapBuilder.Build
 
 更新 AutomationUnityBuildIOS 后，如果脚本有变化，也要同步更新到 Unity 游戏仓库中。
 
+Steam（Windows 64 位）：
+
+```text
+UnityBuildScripts/Steam/BuildSteam.cs
+```
+
+复制到 Unity 项目：
+
+```text
+Assets/Editor/BuildSteam.cs
+```
+
+它提供的方法是：
+
+```text
+BuildAutomation.SteamBuilder.Build
+```
+
+更新 AutomationUnityBuildIOS 后，如果脚本有变化，也要同步更新到 Unity 游戏仓库中。
+
 ---
 
 ## 本地 CLI 快速开始
@@ -327,6 +347,7 @@ iOS 正式打包仍然必须在 macOS 上执行。
 | `11` | 生成 Android APK/AAB 配置模板 `build-android.json` |
 | `12` | 生成 TikTok 小游戏配置模板 `build-tiktok.json` |
 | `14` | 生成 TapTap APK 配置模板 `build-taptap.json` |
+| `15` | 生成 Steam 配置模板 `build-steam.json` |
 
 快捷指令可以追加参数：
 
@@ -340,14 +361,14 @@ iOS 正式打包仍然必须在 macOS 上执行。
 
 ## 配置文件说明
 
-配置文件是 JSON，iOS 示例见 `build-ios.sample.json`，Android 示例见 `build-android.sample.json`，TapTap 示例见 `build-taptap.sample.json`，TikTok 示例见 `build-tiktok.sample.json`。
+配置文件是 JSON，iOS 示例见 `build-ios.sample.json`，Android 示例见 `build-android.sample.json`，TapTap 示例见 `build-taptap.sample.json`，TikTok 示例见 `build-tiktok.sample.json`，Steam 示例见 `build-steam.sample.json`。
 
 ### 通用字段
 
 | 字段 | 说明 |
 |------|------|
 | `configName` | 配置显示名，用于选择列表 |
-| `buildPlatform` | `ios`、`android`、`taptap` 或 `tiktok` |
+| `buildPlatform` | `ios`、`android`、`taptap`、`tiktok` 或 `steam` |
 | `repositoryType` | 仓库类型：`git`（默认）或 `plastic`（Unity VCS / Plastic SCM，含团结 DevOps 托管仓库） |
 | `repositoryUrl` | 仓库地址：`git` 填 clone 地址（HTTPS/SSH）；`plastic` 填 Plastic 存储库规格 `仓库名@服务器`，例如 `YourGame@tj_xxx@cloud.cn` |
 | `allowedRepositoryUrls` | 仓库白名单，建议生产环境填写（Git 地址或 Plastic 仓库规格） |
@@ -360,7 +381,7 @@ iOS 正式打包仍然必须在 macOS 上执行。
 | `unityVersion` | Unity Hub 安装的版本号，用于推导 Unity 可执行文件路径 |
 | `unityExecutablePath` | Unity 可执行文件完整路径，优先级高于 `unityVersion` |
 | `unityBuildMethod` | Unity Editor 静态方法名 |
-| `buildProfile` | 可选，Unity 6000+ Build Profile 资产的项目内相对路径（`Assets/...*.asset`）；填写后通过 `-activeBuildProfile` 启动 Unity 并使用 Build Profile 的场景列表与平台设置，留空使用传统 `-buildTarget` + Build Settings 场景列表 |
+| `buildProfile` | 可选，Unity 6000+ Build Profile 资产的项目内相对路径（`Assets/...*.asset`）；填写后通过 `-activeBuildProfile` 启动 Unity 并使用 Build Profile 的场景列表与平台设置，留空使用传统 `-buildTarget` + Build Settings 场景列表。构建前会校验该文件存在、是合法 BuildProfile 且目标平台与 `buildPlatform` 一致（iOS→iPhone、Android/TapTap→Android、TikTok→WebGL、Steam→StandaloneWindows64）；WebUI 配置表单会扫描 Unity 工程 `Assets/**/*.asset` 生成下拉列表并校验。 |
 | `artifactsRoot` | 构建产物根目录 |
 | `allowedArtifactsRoots` | 产物允许根目录 |
 | `productName` | Unity Product Name |
@@ -477,6 +498,22 @@ Plastic SCM（Unity VCS）项目通过配置字段 `repositoryType` 切换，仓
 | `taptapApiEndpoint` | TapTap 上传 API 地址，默认 `https://cloud.tapapis.cn` |
 
 TapTap 渠道复用 Android 的 `androidMinSdkVersion`、`androidTargetSdkVersion` 与签名字段（`androidKeystoreName`、`androidKeystorePass`、`androidKeyaliasName`、`androidKeyaliasPass`）。
+
+### Steam 字段
+
+| 字段 | 说明 |
+|------|------|
+| `steamOutputDirectory` | Steam（Windows 64 位）输出目录，留空时自动生成 `Artifacts/<runId>/Steam` |
+| `steamExecutablePath` | Steam 可执行文件路径，必须以 `.exe` 结尾，留空时自动生成 `<输出目录>/<productName>.exe` |
+| `steamUploadEnabled` | 是否在构建完成后通过 `steamcmd +run_app_build` 上传到 Steam |
+| `steamCmdPath` | `steamcmd` 可执行文件路径；留空时从 `PATH`（以及 Windows 常见目录 `C:\steamcmd\steamcmd.exe`）查找 |
+| `steamAppId` | Steam 应用数字 ID（上传必填） |
+| `steamDepotId` | Steam Depot 数字 ID（上传必填） |
+| `steamUsername` | steamcmd 登录账号（上传必填） |
+| `steamPassword` | steamcmd 登录密码（上传必填，日志中会脱敏） |
+| `steamBuildDescription` | 上传构建说明，留空自动生成 `<productName> <bundleVersion> (build <buildNumber>)` |
+| `steamBranch` | 可选 SetLive 分支（如 `beta`、`default`），留空不上线到分支 |
+| `steamPreview` | 是否以 Steam Preview 模式只验证不上传 |
 
 ---
 
@@ -705,6 +742,37 @@ TapTap 打包不需要 Xcode，`--skip-xcode` 会被忽略。
 `taptapUploadEnabled=true` 时，工具会先请求 `taptapApiEndpoint` 的 `GET /apk/v1/upload-params`（请求头携带 `X-Tap-Ts`、`X-Tap-Nonce`、`X-Tap-Sign`，签名算法为对 method、path+query、按 ASCII 排序的小写 `X-Tap-*` 请求头与 body 计算 HMAC-SHA256 后 Base64），再使用响应返回的 URL、method 与 headers 将 APK 直传到云存储。上传完成后仍需到 TapTap 开发者平台提交审核。
 
 TapTap 相关代码在 `Modules/Taptap/` 目录下，与 iOS/Android/TikTok 独立，不影响已有打包流程。
+
+---
+
+## Steam 打包
+
+Steam 版本构建 Windows 64 位可执行文件（`StandaloneWindows64`），输出目录即 Steam 内容目录（`steamOutputDirectory`，默认 `Artifacts/<runId>/Steam`）。
+
+### 基础流程
+
+1. 校验配置安全边界和仓库策略，并检查环境。
+2. 校验 Unity 工程目录与 `buildProfile`（存在、是合法 BuildProfile、目标平台兼容 `steam`）。
+3. 调用 Unity BatchMode 执行 `BuildAutomation.SteamBuilder.Build`，输出 `<productName>.exe` 及同目录的 `*_Data`、`UnityPlayer.dll` 等文件。
+4. `steamUploadEnabled=true` 时生成 `steam-app-build.vdf` 与 `steam-depot-build.vdf`，调用 `steamcmd +login <user> <pass> +run_app_build <vdf> +quit` 上传到 Steam。
+
+### 配置示例
+
+```json
+{
+  "buildPlatform": "steam",
+  "unityBuildMethod": "BuildAutomation.SteamBuilder.Build",
+  "buildProfile": "Assets/Settings/Build Profiles/WindowsRelease.asset",
+  "steamAppId": "123456",
+  "steamDepotId": "123457",
+  "steamUsername": "builder",
+  "steamPassword": "your-password",
+  "steamUploadEnabled": true,
+  "steamBranch": "beta"
+}
+```
+
+Steam 相关代码在 `Modules/Steam/` 目录下，Unity 侧脚本为 `UnityBuildScripts/Steam/BuildSteam.cs`。
 
 ---
 

@@ -60,10 +60,14 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
                 : request.Branch.Trim();
             EnsureBranchAllowed(project, branch);
 
-            if (!File.Exists(ExpandPath(config.ConfigPath)))
+            string configFullPath = ExpandPath(config.ConfigPath);
+            if (!File.Exists(configFullPath))
             {
                 throw new FileNotFoundException($"配置文件不存在: {config.ConfigPath}");
             }
+
+            JsonObject sourceConfigJson = JsonNode.Parse(File.ReadAllText(configFullPath))?.AsObject()
+                ?? throw new InvalidOperationException($"配置文件不是有效 JSON: {config.ConfigPath}");
 
             List<string> notifyEmails = NormalizeNotifyEmails(request.NotifyEmails);
 
@@ -74,6 +78,11 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
                 ? BuildPlatforms.Ios
                 : config.BuildPlatform;
 
+            string buildProfileOverride = NormalizeBuildProfile(request.BuildProfile);
+            string configBuildProfile = NormalizeBuildProfile(GetStringValue(sourceConfigJson, "buildProfile"));
+            string effectiveBuildProfile = string.IsNullOrWhiteSpace(buildProfileOverride) ? configBuildProfile : buildProfileOverride;
+            ValidateBuildProfile(project, buildPlatform, effectiveBuildProfile, sourceConfigJson);
+
             if (string.IsNullOrWhiteSpace(request.BuildNumber) && !request.DryRun)
             {
                 project.NextBuildNumber++;
@@ -83,7 +92,7 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
             string jobRoot = Path.Combine(options.DataRoot, "jobs", jobId);
             Directory.CreateDirectory(jobRoot);
             string materializedConfigPath = Path.Combine(jobRoot, "build-config.json");
-            MaterializeConfig(project, config, materializedConfigPath, branch, buildNumber, source);
+            MaterializeConfig(project, config, materializedConfigPath, branch, buildNumber, source, effectiveBuildProfile);
 
             var job = new BuildJobRecord
             {
@@ -94,6 +103,7 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
                 Source = source,
                 Status = BuildStatuses.Queued,
                 BuildPlatform = buildPlatform,
+                BuildProfile = effectiveBuildProfile,
                 Branch = branch,
                 BuildNumber = buildNumber,
                 DryRun = request.DryRun,
@@ -214,7 +224,7 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
                branch.EndsWith(parts[1], StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void MaterializeConfig(ProjectRecord project, BuildConfigRecord config, string targetPath, string branch, string buildNumber, string source)
+    private static void MaterializeConfig(ProjectRecord project, BuildConfigRecord config, string targetPath, string branch, string buildNumber, string source, string buildProfile)
     {
         string fullSourcePath = ExpandPath(config.ConfigPath);
         JsonObject json = JsonNode.Parse(File.ReadAllText(fullSourcePath))?.AsObject()
@@ -222,6 +232,7 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
 
         json["configName"] = config.Name;
         json["buildPlatform"] = string.IsNullOrWhiteSpace(config.BuildPlatform) ? BuildPlatforms.Ios : config.BuildPlatform;
+        json["buildProfile"] = buildProfile ?? "";
         json["repositoryType"] = RepositoryTypes.Normalize(project.RepositoryType);
         json["localChangesPolicy"] = ResolveLocalChangesPolicy(source);
         json["repositoryUrl"] = project.RepositoryUrl;
@@ -243,6 +254,99 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
         WriteTextAtomically(
             targetPath,
             json.ToJsonString(IndentedCamelizeOptions) + Environment.NewLine);
+    }
+
+    private void ValidateBuildProfile(ProjectRecord project, string buildPlatform, string buildProfile, JsonObject sourceConfigJson)
+    {
+        if (string.IsNullOrWhiteSpace(buildProfile))
+        {
+            return;
+        }
+
+        string projectDirectoryName = GetStringValue(sourceConfigJson, "projectDirectoryName").Trim();
+        if (string.IsNullOrWhiteSpace(projectDirectoryName))
+        {
+            projectDirectoryName = DeriveProjectDirectoryName(project);
+        }
+
+        string unityRelativePath = GetStringValue(sourceConfigJson, "unityProjectRelativePath").Trim();
+        if (string.IsNullOrWhiteSpace(unityRelativePath))
+        {
+            unityRelativePath = ".";
+        }
+
+        string workspaceRoot = Path.GetFullPath(BuildServerEnvironment.ExpandHome(project.WorkspaceRoot));
+        string unityProjectRoot = Path.GetFullPath(Path.Combine(workspaceRoot, projectDirectoryName, unityRelativePath));
+        if (!Directory.Exists(unityProjectRoot))
+        {
+            return; // 构建机尚未同步仓库，打包前 UnityProjectValidator 会再次校验
+        }
+
+        if (options.AllowedWorkspaceRoots.Count > 0 &&
+            !options.AllowedWorkspaceRoots.Any(root => BuildServerPathSafety.IsSafeSameOrChild(unityProjectRoot, root)))
+        {
+            return;
+        }
+
+        string? error = BuildProfileScanner.ValidateProfileForPlatform(unityProjectRoot, buildProfile, buildPlatform);
+        if (error is not null)
+        {
+            throw new InvalidOperationException(error);
+        }
+    }
+
+    private static string GetStringValue(JsonObject json, string propertyName)
+    {
+        return json[propertyName] is JsonValue value && value.TryGetValue<string>(out string? text)
+            ? text ?? ""
+            : "";
+    }
+
+    private static string NormalizeBuildProfile(string? value)
+    {
+        string path = (value ?? "").Trim().Replace('\\', '/');
+        while (path.StartsWith("./", StringComparison.Ordinal))
+        {
+            path = path[2..];
+        }
+
+        if (path.Length == 0)
+        {
+            return "";
+        }
+
+        if (!path.StartsWith("Assets/", StringComparison.Ordinal) ||
+            !path.EndsWith(".asset", StringComparison.OrdinalIgnoreCase) ||
+            path.Contains("..", StringComparison.Ordinal) ||
+            path.Contains(':'))
+        {
+            throw new InvalidOperationException(
+                "Build Profile 必须是 Unity 项目内以 Assets/ 开头、.asset 结尾的相对路径，例如 Assets/Settings/Build Profiles/AndroidRelease.asset。");
+        }
+
+        return path;
+    }
+
+    private static string DeriveProjectDirectoryName(ProjectRecord project)
+    {
+        if (RepositoryTypes.IsPlastic(project.RepositoryType))
+        {
+            string plasticName = PlasticRepositorySpec.DeriveDirectoryName(project.RepositoryUrl);
+            if (!string.IsNullOrWhiteSpace(plasticName))
+            {
+                return plasticName;
+            }
+        }
+
+        string source = project.RepositoryUrl.TrimEnd('/', '\\');
+        int slashIndex = Math.Max(source.LastIndexOf('/'), source.LastIndexOf(':'));
+        string name = slashIndex >= 0 ? source[(slashIndex + 1)..] : project.Name;
+        if (name.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
+        {
+            name = name[..^4];
+        }
+
+        return string.IsNullOrWhiteSpace(name) ? project.Name : name;
     }
 
     private static void WriteTextAtomically(string targetPath, string content)

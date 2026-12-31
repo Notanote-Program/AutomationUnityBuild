@@ -69,6 +69,7 @@ internal sealed partial class BuildConfig
     {
         if (IsTiktok) return DefaultUnityBuildMethods.Tiktok;
         if (IsTaptap) return DefaultUnityBuildMethods.Taptap;
+        if (IsSteam) return DefaultUnityBuildMethods.Steam;
         return IsAndroid ? DefaultUnityBuildMethods.Android : DefaultUnityBuildMethods.Ios;
     }
 

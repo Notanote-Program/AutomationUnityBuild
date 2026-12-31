@@ -6,4 +6,5 @@ internal static class DefaultUnityBuildMethods
     public const string Android = "BuildAutomation.AndroidBuilder.Build";
     public const string Taptap = "BuildAutomation.TapTapBuilder.Build";
     public const string Tiktok = "BuildAutomation.TiktokBuilder.Build";
+    public const string Steam = "BuildAutomation.SteamBuilder.Build";
 }

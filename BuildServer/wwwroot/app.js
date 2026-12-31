@@ -17,6 +17,8 @@ const state = {
   selectedStorageJobIds: new Set(),
   manualConfigPath: "",
   configFileNameManuallyEdited: false,
+  autoFilledUnityVersion: "",
+  initialConfigScanDone: false,
   developerMode: false,
   selectedJobId: null,
   pendingConfigDeleteId: null,
@@ -61,6 +63,7 @@ const PLATFORM_LABELS = {
   android: "Android",
   taptap: "TapTap",
   tiktok: "TikTok",
+  steam: "Steam",
   auto: "自动",
 };
 
@@ -163,7 +166,7 @@ const CONFIG_FIELD_HELP = {
   configUnityVersion: {
     title: "Unity 版本",
     subtitle: "Mac/Windows 打包机上安装的 Unity Editor 版本。",
-    body: "如果 Unity 是 Unity Hub 默认安装，通常填版本号就行，比如 2022.3.62f2c1。工具会自动拼出 Unity 可执行文件路径。",
+    body: "如果 Unity 是 Unity Hub 默认安装，通常填版本号就行，比如 2022.3.62f2c1 或 6000.6.4f1。工具会自动拼出 Unity 可执行文件路径。选择项目后会自动从 Unity 工程的 ProjectSettings/ProjectVersion.txt 读取并填充；也可以点「读取项目」重新读取。",
     tips: ["Mac 可用 ls /Applications/Unity/Hub/Editor 查看。", "如果填了 Unity 完整路径，这个版本号主要用于记录。"]
   },
   configUnityExecutablePath: {
@@ -174,33 +177,33 @@ const CONFIG_FIELD_HELP = {
   },
   configBuildProfile: {
     title: "Build Profile",
-    subtitle: "Unity 6000+ 的 Build Profile 资产路径。",
-    body: "填写 Unity 项目内相对路径（以 Assets/ 开头、.asset 结尾）。填写后工具会用 -activeBuildProfile 启动 Unity，并按 Build Profile 的场景列表与平台设置构建；留空时使用传统 -buildTarget 和 Build Settings 场景列表。",
-    tips: ["需要 Unity 2022 及以下版本时请留空。", "Build Profile 的目标平台必须和配置的打包平台一致。"]
+    subtitle: "Unity 6000+ 的 Build Profile，从 Unity 工程 Assets 扫描后按名称选择。",
+    body: "选中后工具会用 -activeBuildProfile 启动 Unity，并按该 Build Profile 的场景列表与平台设置构建；留空时使用传统 -buildTarget 和 Build Settings 场景列表。选项只显示 Profile 名称，完整的资产路径（固定在 Assets/Settings/Build Profiles/ 下）会写入配置文件。",
+    tips: ["需要 Unity 2022 及以下版本时请留空。", "Build Profile 的目标平台必须和配置的打包平台一致（如 iOS 配置只能选 iOS Profile）。", "改完项目或工程相对路径后点「扫描 Build Profile」刷新列表。"]
   },
   configProductName: {
     title: "Product Name",
     subtitle: "App 显示名称。",
     body: "这是打包时传给 Unity/Xcode/Android 的产品名，通常就是游戏名。",
-    tips: ["它会影响产物文件名、Xcode Archive 展示名称等。", "真正商店里显示什么，还可能受 App Store Connect 或 Google Play 后台配置影响。"]
+    tips: ["它会影响产物文件名、Xcode Archive 展示名称等。", "真正商店里显示什么，还可能受 App Store Connect 或 Google Play 后台配置影响。", "使用 Build Profile 时该字段会锁定不可编辑，由 Build Profile / Unity 工程设置决定。"]
   },
   configBundleIdentifier: {
     title: "Bundle Identifier",
     subtitle: "应用包名，也就是唯一身份。",
     body: "iOS 和 Android 都需要它。一般格式是 com.company.game，比如 com.yourcompany.yourgame。",
-    tips: ["必须和 Apple Developer / App Store Connect / Google Play 上创建的 App 保持一致。", "不要包含空格、中文或下划线。"]
+    tips: ["必须和 Apple Developer / App Store Connect / Google Play 上创建的 App 保持一致。", "不要包含空格、中文或下划线。", "使用 Build Profile 时该字段会锁定不可编辑，由 Build Profile / Unity 工程设置决定。"]
   },
   configBuildNumber: {
     title: "Build Number",
     subtitle: "构建号，每次上传商店通常都要变大。",
     body: "同一个版本号下面，Build Number 用来区分第几次构建。App Store/TestFlight 和 Google Play 都不喜欢重复的构建号。",
-    tips: ["建议填纯数字，例如 1、2、100。", "开启自动 +1 后，每次正式打包会自动递增。"]
+    tips: ["建议填纯数字，例如 1、2、100。", "开启自动 +1 后，每次正式打包会自动递增。", "使用 Build Profile 时该字段会锁定不可编辑，由 Build Profile / Unity 工程设置决定（打包平台仍会为任务分配编号）。"]
   },
   configBundleVersion: {
     title: "Bundle Version",
     subtitle: "面向用户看的版本号。",
     body: "常见格式是 1.0.0、1.2.3。它通常对应 App 版本，而 Build Number 对应这一版里的第几次构建。",
-    tips: ["如果开启“版本号同步 Unity 项目”，这里主要是记录值。", "关闭同步时，工具会用这里的值覆盖 Unity 项目版本号。"]
+    tips: ["如果开启“版本号同步 Unity 项目”，这里主要是记录值。", "关闭同步时，工具会用这里的值覆盖 Unity 项目版本号。", "使用 Build Profile 时该字段会锁定不可编辑，由 Build Profile / Unity 工程设置决定。"]
   },
   configSyncUnityVersion: {
     title: "版本号同步 Unity 项目",
@@ -218,13 +221,13 @@ const CONFIG_FIELD_HELP = {
     title: "Apple Team ID",
     subtitle: "Apple Developer 团队 ID。",
     body: "这是 10 位字母数字，不是公司名。Xcode 签名时需要它来知道用哪个 Apple 开发者团队。",
-    tips: ["可以在 Apple Developer Membership 或 Xcode Accounts 里查看。", "例如 ABCDE12345，不要填 Your Company Ltd. 这种公司名。"]
+    tips: ["可以在 Apple Developer Membership 或 Xcode Accounts 里查看。", "例如 ABCDE12345，不要填 Your Company Ltd. 这种公司名。", "使用 Build Profile 时该字段会锁定不可编辑，由 Build Profile / Unity 工程里的 Team ID 决定。"]
   },
   configIosDeploymentTarget: {
     title: "iOS Deployment Target",
     subtitle: "最低支持的 iOS 系统版本。",
     body: "比如填 13.0，表示这个包最低支持 iOS 13。广告 SDK、支付 SDK 等第三方库经常会要求某个最低版本。",
-    tips: ["不知道时可以先填 13.0。", "如果 Xcode 报 SDK 最低版本问题，就需要调高这里。"]
+    tips: ["不知道时可以先填 13.0。", "如果 Xcode 报 SDK 最低版本问题，就需要调高这里。", "使用 Build Profile 时该字段会锁定不可编辑，由 Build Profile / Unity 工程里的部署目标决定。"]
   },
   configExportMethod: {
     title: "Export Method",
@@ -399,6 +402,444 @@ const CONFIG_FIELD_HELP = {
     subtitle: "允许 AI/Agent 通过 MCP 发起这个配置的任务。",
     body: "开启后，授权过的 MCP 客户端才可以看到并使用这份配置发起打包。不开启时，只能网页使用。",
     tips: ["涉及自动化入口，建议只给稳定配置开启。", "MCP 是否能正式打包，还受后端 Agent 权限控制。"]
+  },
+  configAppStoreConnectUploadTarget: {
+    title: "上传目标",
+    subtitle: "上传到 TestFlight 测试，还是提交 App Store 审核。",
+    body: "testflight 只上传到 TestFlight 测试；app-store 会提交到 App Store 审核流程。",
+    tips: ["第一次建议先用 testflight。", "开启 App Store Connect 上传后才会显示这个字段。"]
+  },
+  configTiktokAppId: {
+    title: "TikTok App ID",
+    subtitle: "TikTok 小游戏在开放平台的 App ID。",
+    body: "在 TikTok 开发者后台创建小游戏后可以获得。开启自动上传时必须填写。",
+    tips: ["只有开启「上传 TikTok 小游戏」时才会用到。"]
+  },
+  configTiktokAccessToken: {
+    title: "Access Token",
+    subtitle: "TikTok 开放平台的访问令牌。",
+    body: "用于调用 TikTok 上传接口。开启自动上传时必须填写。",
+    tips: ["属于敏感信息，不要公开或提交到 Git。"]
+  },
+  configTiktokGameName: {
+    title: "游戏名称",
+    subtitle: "TikTok 后台上显示的小游戏名称。",
+    body: "用于在 TikTok 后台标识这个小游戏，一般和后台创建时填的名称保持一致。",
+    tips: ["留空也可以，仅影响识别和显示。"]
+  },
+  configTiktokWebglOutputDirectory: {
+    title: "WebGL 输出目录",
+    subtitle: "TikTok 小游戏 WebGL 产物输出目录。",
+    body: "留空时会自动放到本次打包产物目录下。只有你想固定输出位置时才需要填。",
+    tips: ["路径属于实际执行打包的机器。", "不确定就留空。"]
+  },
+  configTiktokApiEndpoint: {
+    title: "API 端点",
+    subtitle: "TikTok 上传接口地址。",
+    body: "默认是官方接口地址，一般不需要修改。",
+    tips: ["只有对接私有或测试环境时才需要改。"]
+  },
+  configTiktokUploadEnabled: {
+    title: "上传 TikTok 小游戏",
+    subtitle: "打包完成后自动上传 TikTok。",
+    body: "开启后会在 WebGL 构建完成后调用 TikTok 接口上传，需要同时填好 App ID 和 Access Token。",
+    tips: ["第一次建议先确认手动上传流程。", "开启上传时 App ID 与 Access Token 必填。"]
+  },
+  configTaptapOutputDirectory: {
+    title: "TapTap 输出目录",
+    subtitle: "TapTap APK 的输出目录。",
+    body: "留空时会自动放到本次打包产物目录下。只有你想固定输出位置时才需要填。",
+    tips: ["路径属于实际执行打包的机器。", "不确定就留空。"]
+  },
+  configTaptapApkPath: {
+    title: "TapTap APK 路径",
+    subtitle: "指定 TapTap APK 的完整输出路径。",
+    body: "留空时工具会自动生成路径，填写时必须以 .apk 结尾。",
+    tips: ["TapTap 商店只接受 APK 包。", "一般留空更省心。"]
+  },
+  configTaptapAppId: {
+    title: "TapTap App ID",
+    subtitle: "TapTap 商店里的应用数字 ID。",
+    body: "TapTap 商店链接 /app/ 后面的数字就是 App ID。开启自动上传时必须填写。",
+    tips: ["例如链接 https://www.taptap.cn/app/123456 里的 123456。"]
+  },
+  configTaptapClientId: {
+    title: "Client ID",
+    subtitle: "TapTap 开放平台应用的 Client ID。",
+    body: "在 TapTap 开发者中心创建应用后获得，用于调用上传接口。开启自动上传时必须填写。",
+    tips: ["与 Server Secret 配套使用。"]
+  },
+  configTaptapServerSecret: {
+    title: "Server Secret",
+    subtitle: "TapTap 开放平台的 Server Secret。",
+    body: "与 Client ID 配套的密钥，用于换取访问令牌。开启自动上传时必须填写。",
+    tips: ["属于敏感信息，不要公开或提交到 Git。"]
+  },
+  configTaptapApiEndpoint: {
+    title: "API 端点",
+    subtitle: "TapTap 开放接口地址。",
+    body: "默认是官方接口地址（https://cloud.tapapis.cn），一般不需要修改。",
+    tips: ["必须是 http/https 开头的绝对地址。"]
+  },
+  configTaptapUploadEnabled: {
+    title: "上传 APK 到 TapTap",
+    subtitle: "打包完成后自动上传 APK 到 TapTap。",
+    body: "开启后会在 APK 构建完成后调用 TapTap 开发者平台接口上传，需要填好 App ID、Client ID 和 Server Secret。",
+    tips: ["第一次建议先手动确认 APK 产物。"]
+  },
+  configSteamOutputDirectory: {
+    title: "Steam 输出目录",
+    subtitle: "Steam（Windows 64 位）产物的输出目录。",
+    body: "留空时会自动放到本次打包产物目录下。只有你想固定输出位置时才需要填。",
+    tips: ["Steam 内容目录 = exe 所在目录。", "不确定就留空。"]
+  },
+  configSteamExecutablePath: {
+    title: "Steam 可执行文件路径",
+    subtitle: "指定 Windows 构建的 exe 完整路径。",
+    body: "留空时工具会自动生成路径，填写时必须以 .exe 结尾。",
+    tips: ["Steam 版固定为 Windows 64 位构建。", "一般留空更省心。"]
+  },
+  configSteamAppId: {
+    title: "Steam App ID",
+    subtitle: "Steamworks 里的应用数字 ID。",
+    body: "在 Steamworks 后台该应用的 App ID。开启自动上传时必须填写，且必须是纯数字。",
+    tips: ["开启 Steam 上传时必填。"]
+  },
+  configSteamDepotId: {
+    title: "Steam Depot ID",
+    subtitle: "Steamworks 里的 Depot 数字 ID。",
+    body: "构建内容会作为这个 Depot 上传到 Steam。开启自动上传时必须填写。",
+    tips: ["可在 Steamworks 后台该应用的 Depot 设置里查看。"]
+  },
+  configSteamCmdPath: {
+    title: "SteamCmd 路径",
+    subtitle: "steamcmd 可执行文件的位置。",
+    body: "留空时从系统 PATH 查找 steamcmd；也可以填完整路径，如 C:\\steamcmd\\steamcmd.exe。",
+    tips: ["只有开启了 Steam 上传才会用到。"]
+  },
+  configSteamUsername: {
+    title: "Steam 账号",
+    subtitle: "用于 steamcmd 登录的 Steam 账号名。",
+    body: "上传构建时需要用它登录 SteamPipe。",
+    tips: ["建议使用有该 App 构建权限的专用账号。"]
+  },
+  configSteamPassword: {
+    title: "Steam 密码",
+    subtitle: "steamcmd 登录密码。",
+    body: "与 Steam 账号配套使用，属于敏感信息。",
+    tips: ["配置文件需做好权限保护，不要公开。"]
+  },
+  configSteamBuildDescription: {
+    title: "构建说明",
+    subtitle: "本次 Steam 构建的描述文字。",
+    body: "会记录在 Steamworks 的 build 列表里，方便区分不同构建。留空时自动生成。",
+    tips: ["可以写版本号或分支名。"]
+  },
+  configSteamBranch: {
+    title: "上线分支（SetLive）",
+    subtitle: "上传完成后把构建设置为哪个 Steam 分支上线。",
+    body: "例如 beta 或 default。留空表示只上传构建，不设置分支上线。",
+    tips: ["设为 default 可能直接让默认分支玩家拿到新版本，请谨慎。"]
+  },
+  configSteamPreview: {
+    title: "Preview（只验证不上传）",
+    subtitle: "只做上传前验证，不真正推送到 Steam。",
+    body: "开启后会跑一遍 steamcmd 的验证流程，但不会真的上传构建，适合先测试账号、路径和权限。",
+    tips: ["验证通过后再关闭 Preview 正式上传。"]
+  },
+  configSteamUploadEnabled: {
+    title: "上传构建到 Steam",
+    subtitle: "Steam 上传（steamcmd）标题前的勾选框：决定本配置是否自动上传到 Steamworks。",
+    body: "勾选后打包完成会用 steamcmd 按 Steam App ID / Depot ID 上传构建，可先勾选 Preview 只做验证；不勾选则只本地构建，不上传。",
+    tips: ["上传需要填好 App ID、Depot ID 与 Steam 账号密码。", "首次建议先开 Preview 验证。"]
+  },
+  projectProfileDescription: {
+    title: "说明",
+    subtitle: "项目备注。",
+    body: "随手写点备注，方便以后辨认这个项目，不影响构建。",
+    tips: ["可以记录用途、联系人等。"]
+  },
+  unityProfileName: {
+    title: "模板名称",
+    subtitle: "给这套 Unity 工程设置起个名字。",
+    body: "新建配置时可在「工程模板」里选中它，自动填入 Unity 工程相对路径、Unity 版本和 Unity 完整路径。",
+    tips: ["例如「Unity 6000 主力工程」。"]
+  },
+  unityProfileUnityPath: {
+    title: "Unity 工程相对路径",
+    subtitle: "Unity 项目在仓库里的位置。",
+    body: "如果仓库根目录就是 Unity 工程，填英文句点 .。如果 Unity 工程在子目录，比如 Client，就填 Client。",
+    tips: ["这个目录里面必须能看到 Assets 和 ProjectSettings。", "不要填 build、Builds、XcodeProject 这类输出目录。"]
+  },
+  unityProfileUnityVersion: {
+    title: "Unity 版本",
+    subtitle: "打包机上安装的 Unity Editor 版本。",
+    body: "如果 Unity 是 Unity Hub 默认安装，通常填版本号就行，比如 6000.6.4f1。工具会自动拼出 Unity 可执行文件路径。",
+    tips: ["如果填了 Unity 完整路径，这个版本号主要用于记录。"]
+  },
+  unityProfileUnityExe: {
+    title: "Unity 完整路径",
+    subtitle: "特殊安装位置才需要填。",
+    body: "Unity 没装在默认 Hub 目录时，填 Unity 可执行文件的完整路径。普通 Hub 安装可以留空。",
+    tips: ["例如 Windows 的 Unity.exe 完整路径。"]
+  },
+  versionProfileName: {
+    title: "模板名称",
+    subtitle: "给这套版本号设置起个名字。",
+    body: "新建配置时可在「版本模板」里选中它，自动填入 Product Name、Bundle Identifier、版本号和 Build Number。",
+    tips: ["例如「正式版 v1.0」。"]
+  },
+  versionProfileProductName: {
+    title: "Product Name",
+    subtitle: "App 显示名称。",
+    body: "打包时传给 Unity/Xcode/Android 的产品名，通常就是游戏名。",
+    tips: ["它会影响产物文件名、Xcode Archive 展示名称等。"]
+  },
+  versionProfileBundleId: {
+    title: "Bundle Identifier",
+    subtitle: "应用包名，也就是唯一身份。",
+    body: "iOS 和 Android 都需要它。一般格式是 com.company.game。",
+    tips: ["必须和商店后台创建的 App 保持一致。", "不要包含空格、中文或下划线。"]
+  },
+  versionProfileBundleVersion: {
+    title: "Bundle Version",
+    subtitle: "面向用户看的版本号。",
+    body: "常见格式是 1.0.0、1.2.3。它通常对应 App 版本，而 Build Number 对应这一版里的第几次构建。",
+    tips: ["开启「版本号同步 Unity 项目」时，这里主要是记录值。"]
+  },
+  versionProfileBuildNumber: {
+    title: "Build Number",
+    subtitle: "构建号，每次上传商店通常都要变大。",
+    body: "同一个版本号下面，Build Number 用来区分第几次构建。",
+    tips: ["建议填纯数字，例如 1、2、100。", "开启自动 +1 后，每次正式打包会自动递增。"]
+  },
+  versionProfileSyncUnity: {
+    title: "版本号同步 Unity 项目",
+    subtitle: "以 Unity Player Settings 里的版本号为准。",
+    body: "开启后打包时不会强制改 Unity 的 Bundle Version，而是读取 Unity 项目当前版本号。",
+    tips: ["推荐开启，避免网页配置和 Unity 项目版本不一致。"]
+  },
+  versionProfileAutoIncrement: {
+    title: "Build Number 自动 +1",
+    subtitle: "正式打包时自动递增构建号。",
+    body: "开启后每次正式打包前会把 Build Number 加 1，减少上传商店时报构建号重复的概率。",
+    tips: ["Build Number 必须是纯数字才能自动 +1。"]
+  },
+  certProfileName: {
+    title: "模板名称",
+    subtitle: "给这套上传配置起个名字。",
+    body: "新建配置时可在「证书模板」里选中它，自动填入 App Store Connect、Google Play、TapTap、TikTok 的上传字段。",
+    tips: ["例如「App Store Connect 上传」。"]
+  },
+  certProfilePlatform: {
+    title: "适用平台",
+    subtitle: "这套证书模板用于哪个平台。",
+    body: "选中平台后只显示对应的上传字段；选「全部」会显示所有平台的字段。",
+    tips: ["iOS 对应 App Store Connect，Android 对应 Google Play，另有 TapTap 和 TikTok。"]
+  },
+  certProfileApiKeyPath: {
+    title: "API Key .p8 路径",
+    subtitle: "App Store Connect API Key 文件在打包机上的路径。",
+    body: "Apple 后台下载的 AuthKey_XXXXXXXXXX.p8 文件路径，必须放在 Mac 打包机本地安全目录。",
+    tips: ["不要把 .p8 文件提交到 Git。"]
+  },
+  certProfileApiKeyId: {
+    title: "API Key ID",
+    subtitle: "App Store Connect API Key 的 Key ID。",
+    body: "创建 API Key 后 Apple 后台显示的 Key ID，通常 10 位左右字母数字。",
+    tips: ["它不是 Team ID，要和 .p8 属于同一个 Key。"]
+  },
+  certProfileIssuerId: {
+    title: "Issuer ID",
+    subtitle: "App Store Connect API 的 Issuer ID。",
+    body: "在 App Store Connect 的 Users and Access / Integrations 页面可以看到，通常是 UUID 格式。",
+    tips: ["Key ID、Issuer ID、.p8 三个要配套使用。"]
+  },
+  certProfileAscUploadTarget: {
+    title: "上传目标",
+    subtitle: "上传到 TestFlight 测试，还是提交 App Store 审核。",
+    body: "testflight 只上传到 TestFlight 测试；app-store 会提交到 App Store 审核流程。",
+    tips: ["第一次建议先用 testflight。"]
+  },
+  certProfileAscUpload: {
+    title: "启用 App Store Connect 上传",
+    subtitle: "打包完成后自动上传 Apple 后台。",
+    body: "开启后，工具会在 Xcode export 后自动把 archive 上传到 App Store Connect。",
+    tips: ["开启时 Export Method 必须是 app-store。"]
+  },
+  certProfileGpPackage: {
+    title: "Google Play Package",
+    subtitle: "Google Play 上的应用包名。",
+    body: "通常和 Bundle Identifier 一样，比如 com.company.game。留空时使用配置里的 Bundle Identifier。",
+    tips: ["必须和 Google Play Console 里创建的 App 一致。"]
+  },
+  certProfileGpServiceJson: {
+    title: "Service Account JSON",
+    subtitle: "Google Play 服务账号 JSON 文件路径。",
+    body: "Google Cloud/Play Console 授权用的 JSON 文件，必须放在实际打包机本地并确保有上传权限。",
+    tips: ["不要提交到 Git。"]
+  },
+  certProfileGpTrack: {
+    title: "Track",
+    subtitle: "上传到 Google Play 哪个轨道。",
+    body: "internal 是内部测试，alpha/beta 是测试轨，production 是正式生产。",
+    tips: ["第一次建议 internal。"]
+  },
+  certProfileGpReleaseStatus: {
+    title: "Release Status",
+    subtitle: "Google Play 发布状态。",
+    body: "draft 表示草稿，不会直接发出去；completed 表示完成发布；inProgress 通常配合灰度比例使用。",
+    tips: ["第一次建议 draft。"]
+  },
+  certProfileGpReleaseName: {
+    title: "Release Name",
+    subtitle: "Google Play 这次 release 的名字。",
+    body: "可以留空，也可以写一个内部好识别的名字，比如 1.2.3 build 45。",
+    tips: ["主要用于后台识别。"]
+  },
+  certProfileGpUploadArtifact: {
+    title: "上传产物",
+    subtitle: "Google Play 上传 APK、AAB，还是两个都上传。",
+    body: "通常上传 aab。选择 apk 或 both 时，Android Build Format 也必须包含对应产物。",
+    tips: ["Google Play 新应用一般要求 AAB。"]
+  },
+  certProfileGpChangesNotSentForReview: {
+    title: "changesNotSentForReview",
+    subtitle: "Google Play 提交时先不送审。",
+    body: "开启后上传改动可以先停留在后台，不立即送审，适合先上传再由负责人检查送审。",
+    tips: ["不确定就保持关闭或配合 draft 使用。"]
+  },
+  certProfileGpUserFraction: {
+    title: "User Fraction",
+    subtitle: "灰度发布比例。",
+    body: "填 0.1 到 1 之间的小数，比如 0.1 表示 10% 用户。内部测试或草稿通常不用填。",
+    tips: ["不确定就留空。"]
+  },
+  certProfileGpUpload: {
+    title: "上传 Google Play",
+    subtitle: "打包完成后自动上传 Google Play Console。",
+    body: "开启后，工具会用 Google Play Developer API 上传 APK/AAB 到所选轨道。",
+    tips: ["第一次建议用 internal + draft。", "需要先配置 Service Account JSON。"]
+  },
+  certProfileTiktokAppId: {
+    title: "TikTok App ID",
+    subtitle: "TikTok 小游戏在开放平台的 App ID。",
+    body: "在 TikTok 开发者后台创建小游戏后可以获得，上传时必填。",
+    tips: ["只有开启上传 TikTok 时才会用到。"]
+  },
+  certProfileTiktokToken: {
+    title: "Access Token",
+    subtitle: "TikTok 开放平台的访问令牌。",
+    body: "用于调用 TikTok 上传接口，属于敏感信息。",
+    tips: ["不要公开或提交到 Git。"]
+  },
+  certProfileTiktokGameName: {
+    title: "游戏名称",
+    subtitle: "TikTok 后台上显示的小游戏名称。",
+    body: "用于在 TikTok 后台标识这个小游戏，一般和后台创建时填的名称一致。",
+    tips: ["留空也可以，仅影响识别和显示。"]
+  },
+  certProfileTiktokEndpoint: {
+    title: "API 端点",
+    subtitle: "TikTok 上传接口地址。",
+    body: "默认是官方接口地址，一般不需要修改。",
+    tips: ["只有对接私有或测试环境时才需要改。"]
+  },
+  certProfileTiktokUpload: {
+    title: "上传 TikTok",
+    subtitle: "打包完成后自动上传 TikTok 小游戏。",
+    body: "开启后会在构建完成后调用 TikTok 接口上传。",
+    tips: ["需要填好 App ID 与 Access Token。"]
+  },
+  certProfileTaptapAppId: {
+    title: "TapTap App ID",
+    subtitle: "TapTap 商店里的应用数字 ID。",
+    body: "TapTap 商店链接 /app/ 后面的数字就是 App ID，上传时必填。",
+    tips: ["例如链接 https://www.taptap.cn/app/123456 里的 123456。"]
+  },
+  certProfileTaptapClientId: {
+    title: "Client ID",
+    subtitle: "TapTap 开放平台应用的 Client ID。",
+    body: "在 TapTap 开发者中心创建应用后获得，用于调用上传接口。",
+    tips: ["与 Server Secret 配套使用。"]
+  },
+  certProfileTaptapToken: {
+    title: "Server Secret",
+    subtitle: "TapTap 开放平台的 Server Secret。",
+    body: "与 Client ID 配套的密钥，属于敏感信息。",
+    tips: ["不要公开或提交到 Git。"]
+  },
+  certProfileTaptapEndpoint: {
+    title: "API 端点",
+    subtitle: "TapTap 开放接口地址。",
+    body: "默认是官方接口地址（https://cloud.tapapis.cn），一般不需要修改。",
+    tips: ["必须是 http/https 开头的绝对地址。"]
+  },
+  certProfileTaptapUpload: {
+    title: "上传 TapTap",
+    subtitle: "打包完成后自动上传 APK 到 TapTap。",
+    body: "开启后会在构建完成后调用 TapTap 开发者平台接口上传 APK。",
+    tips: ["需要填好 App ID、Client ID 与 Server Secret。"]
+  },
+  signingProfileName: {
+    title: "模板名称",
+    subtitle: "给这套签名配置起个名字。",
+    body: "新建配置时可在「签名模板」里选中它，自动填入 Team ID、Export Method、Keystore 等签名字段。",
+    tips: ["例如「iOS 开发签名」。"]
+  },
+  signingProfilePlatform: {
+    title: "适用平台",
+    subtitle: "这套签名模板用于哪个平台。",
+    body: "选 iOS 只显示 iOS 签名字段；选 Android 只显示 Android 签名字段；选「全部」两者都显示。",
+    tips: ["上传配置请到「证书管理」。"]
+  },
+  signingProfileTeamId: {
+    title: "Apple Team ID",
+    subtitle: "Apple Developer 团队 ID。",
+    body: "10 位字母数字，Xcode 签名时需要它知道用哪个 Apple 开发者团队。",
+    tips: ["例如 ABCDE12345，不要填公司名。"]
+  },
+  signingProfileExportMethod: {
+    title: "Export Method",
+    subtitle: "决定 iOS 包按什么用途导出。",
+    body: "development 是开发调试；ad-hoc 是登记设备测试；app-store 是上传 TestFlight/App Store；enterprise 是企业分发。",
+    tips: ["要上传 TestFlight 或 App Store，必须选 app-store。"]
+  },
+  signingProfileSigningStyle: {
+    title: "Signing Style",
+    subtitle: "Xcode 签名方式。",
+    body: "automatic 让 Xcode 自动找证书和描述文件；manual 需要自己指定签名资料。",
+    tips: ["建议先用自动签名。"]
+  },
+  signingProfileIosTarget: {
+    title: "iOS Deployment Target",
+    subtitle: "最低支持的 iOS 系统版本。",
+    body: "比如填 13.0，表示这个包最低支持 iOS 13。",
+    tips: ["不知道时可以先填 13.0。"]
+  },
+  signingProfileKeystoreName: {
+    title: "Keystore 路径",
+    subtitle: "Android 正式签名文件路径。",
+    body: "正式 APK/AAB 必须签名，这里填 keystore 文件在打包机上的完整路径。",
+    tips: ["不要把 keystore 提交到 Git。"]
+  },
+  signingProfileKeystorePass: {
+    title: "Keystore 密码",
+    subtitle: "打开 keystore 文件的密码。",
+    body: "Android 签名需要的敏感信息，配置文件要做好权限保护。",
+    tips: ["不要公开给无关人员。"]
+  },
+  signingProfileKeyaliasName: {
+    title: "Key Alias",
+    subtitle: "keystore 里的具体签名别名。",
+    body: "一个 keystore 里可能有多个 key，Key Alias 用来指定使用哪一个。",
+    tips: ["常见名字可能是 release、game、upload。"]
+  },
+  signingProfileKeyaliasPass: {
+    title: "Key Alias 密码",
+    subtitle: "具体签名 key 的密码。",
+    body: "有些 keystore 的 alias 密码和 keystore 密码一样，有些不一样，按实际情况填写。",
+    tips: ["填错会导致 Android 签名阶段失败。"]
   }
 };
 
@@ -548,7 +989,10 @@ function bindEvents() {
   $("configBuildPlatform").addEventListener("change", () => {
     fillConfigFileDefaults({ forceFileName: true });
     togglePlatformFields();
+    scanBuildProfiles();
   });
+  $("configBuildProfileRefreshBtn")?.addEventListener("click", () => scanBuildProfiles());
+  $("configBuildProfile")?.addEventListener("change", () => renderBuildProfileHint());
   $("configProject").addEventListener("change", () => {
     const projectId = $("configProject").value;
     const project = state.projects.find((item) => item.id === projectId);
@@ -557,7 +1001,13 @@ function bindEvents() {
     }
     autoFillProjectFields(projectId);
     fillConfigFileDefaults({ forceFileName: true });
+    togglePlatformFields();
+    scanBuildProfiles();
   });
+  $("configUnityRelativePath")?.addEventListener("change", () => scanBuildProfiles());
+  $("configProjectDirectoryName")?.addEventListener("change", () => scanBuildProfiles());
+  $("configUnityVersionRefreshBtn")?.addEventListener("click", () => scanBuildProfiles({ forceUnityVersion: true }));
+  $("configSteamUploadEnabled")?.addEventListener("click", (event) => event.stopPropagation());
   $("configName").addEventListener("input", () => {
     if (!state.configFileNameManuallyEdited && !state.editingConfigId) {
       const configName = $("configName").value.trim() || "release";
@@ -1207,9 +1657,14 @@ function installConfigFieldHelp() {
     button.textContent = "?";
     button.setAttribute("aria-label", `查看 ${help.title} 说明`);
     button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("mouseenter", () => showFieldHelpTooltip(button, help));
+    button.addEventListener("mouseleave", hideFieldHelpTooltip);
+    button.addEventListener("focus", () => showFieldHelpTooltip(button, help));
+    button.addEventListener("blur", hideFieldHelpTooltip);
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
+      hideFieldHelpTooltip();
       openFieldHelp(controlId);
     });
 
@@ -1220,6 +1675,59 @@ function installConfigFieldHelp() {
       label.insertBefore(labelText, control);
     }
   });
+}
+
+let fieldHelpTooltipEl = null;
+let fieldHelpTooltipListenersBound = false;
+
+function getFieldHelpTooltip() {
+  if (!fieldHelpTooltipEl) {
+    fieldHelpTooltipEl = document.createElement("div");
+    fieldHelpTooltipEl.id = "fieldHelpTooltip";
+    fieldHelpTooltipEl.className = "field-help-tooltip hidden";
+    fieldHelpTooltipEl.setAttribute("role", "tooltip");
+    document.body.appendChild(fieldHelpTooltipEl);
+    if (!fieldHelpTooltipListenersBound) {
+      fieldHelpTooltipListenersBound = true;
+      window.addEventListener("scroll", hideFieldHelpTooltip, true);
+      window.addEventListener("resize", hideFieldHelpTooltip);
+    }
+  }
+  return fieldHelpTooltipEl;
+}
+
+function showFieldHelpTooltip(target, help) {
+  if (!target || !help) return;
+  const tooltip = getFieldHelpTooltip();
+  tooltip.textContent = "";
+  const title = document.createElement("strong");
+  title.textContent = help.title || "";
+  tooltip.appendChild(title);
+  const summary = help.subtitle || help.body || "";
+  if (summary) {
+    const text = document.createElement("span");
+    text.textContent = summary;
+    tooltip.appendChild(text);
+  }
+  tooltip.classList.remove("hidden");
+  const rect = target.getBoundingClientRect();
+  const tipRect = tooltip.getBoundingClientRect();
+  let left = rect.left;
+  let top = rect.bottom + 8;
+  if (left + tipRect.width > window.innerWidth - 8) {
+    left = Math.max(8, window.innerWidth - tipRect.width - 8);
+  }
+  if (top + tipRect.height > window.innerHeight - 8) {
+    top = Math.max(8, rect.top - tipRect.height - 8);
+  }
+  tooltip.style.left = `${left}px`;
+  tooltip.style.top = `${top}px`;
+}
+
+function hideFieldHelpTooltip() {
+  if (fieldHelpTooltipEl) {
+    fieldHelpTooltipEl.classList.add("hidden");
+  }
 }
 
 function openFieldHelp(controlId) {
@@ -1609,6 +2117,17 @@ function collectConfigFilePayload() {
     taptapServerSecret: $("configTaptapServerSecret").value || null,
     taptapApiEndpoint: $("configTaptapApiEndpoint").value || null,
     taptapUploadEnabled: $("configTaptapUploadEnabled").checked,
+    steamOutputDirectory: $("configSteamOutputDirectory").value || null,
+    steamExecutablePath: $("configSteamExecutablePath").value || null,
+    steamUploadEnabled: $("configSteamUploadEnabled").checked,
+    steamCmdPath: $("configSteamCmdPath").value || null,
+    steamAppId: $("configSteamAppId").value || null,
+    steamDepotId: $("configSteamDepotId").value || null,
+    steamUsername: $("configSteamUsername").value || null,
+    steamPassword: $("configSteamPassword").value || null,
+    steamBuildDescription: $("configSteamBuildDescription").value || null,
+    steamBranch: $("configSteamBranch").value || null,
+    steamPreview: $("configSteamPreview").checked,
   };
 }
 
@@ -1677,7 +2196,7 @@ function updateConfigPathPreview() {
 
 function setConfigFileDefaults() {
   $("configUnityRelativePath").value = ".";
-  $("configBuildProfile").value = "";
+  resetBuildProfileSelect("");
   $("configBuildPlatform").value = "ios";
   $("configIosDeploymentTarget").value = "13.0";
   $("configBuildNumber").value = "1";
@@ -1705,6 +2224,17 @@ function setConfigFileDefaults() {
   $("configTaptapServerSecret").value = "";
   $("configTaptapApiEndpoint").value = "https://cloud.tapapis.cn";
   $("configTaptapUploadEnabled").checked = false;
+  $("configSteamOutputDirectory").value = "";
+  $("configSteamExecutablePath").value = "";
+  $("configSteamUploadEnabled").checked = false;
+  $("configSteamCmdPath").value = "";
+  $("configSteamAppId").value = "";
+  $("configSteamDepotId").value = "";
+  $("configSteamUsername").value = "";
+  $("configSteamPassword").value = "";
+  $("configSteamBuildDescription").value = "";
+  $("configSteamBranch").value = "";
+  $("configSteamPreview").checked = false;
   toggleUploadSections();
 }
 
@@ -1713,6 +2243,7 @@ function resetConfigForm() {
   state.editingConfigPath = "";
   state.manualConfigPath = "";
   state.configFileNameManuallyEdited = false;
+  state.autoFilledUnityVersion = "";
   $("configForm").reset();
   $("configModeCreate").checked = true;
   $("configModeExisting").checked = false;
@@ -1748,7 +2279,172 @@ function togglePlatformFields() {
   $("googlePlaySection")?.classList.toggle("hidden", platform !== "android");
   $("taptapConfigFields").classList.toggle("hidden", platform !== "taptap");
   $("tiktokConfigFields").classList.toggle("hidden", platform !== "tiktok");
+  $("steamConfigFields").classList.toggle("hidden", platform !== "steam");
   toggleUploadSections();
+}
+
+const BUILD_PROFILE_TARGETS_BY_PLATFORM = {
+  ios: ["iOS"],
+  android: ["Android"],
+  taptap: ["Android"],
+  tiktok: ["WebGL"],
+  steam: ["StandaloneWindows64", "StandaloneWindows"],
+};
+
+function buildProfileTargetsForPlatform(platform) {
+  return BUILD_PROFILE_TARGETS_BY_PLATFORM[String(platform || "").toLowerCase()] || [];
+}
+
+function isBuildProfileCompatible(platform, profile) {
+  const targets = buildProfileTargetsForPlatform(platform);
+  return targets.length === 0 || targets.includes(profile.buildTargetName);
+}
+
+function buildProfileDisplayName(profileOrPath) {
+  const name = profileOrPath && typeof profileOrPath === "object" ? profileOrPath.name : "";
+  if (name) return name;
+  const path = profileOrPath && typeof profileOrPath === "object" ? profileOrPath.assetPath : profileOrPath;
+  const fileName = String(path || "").split("/").pop() || "";
+  return fileName.replace(/\.asset$/i, "");
+}
+
+function updateAppInfoProfileHint() {
+  const hint = $("configAppInfoProfileHint");
+  const locked = Boolean(($("configBuildProfile")?.value || "").trim());
+  if (hint) hint.classList.toggle("hidden", !locked);
+  $("appInfoSection")?.classList.toggle("profile-locked", locked);
+  for (const id of [
+    "configProductName",
+    "configBundleIdentifier",
+    "configBuildNumber",
+    "configBundleVersion",
+    "configSyncUnityVersion",
+    "configAutoIncrementBuild",
+  ]) {
+    const control = $(id);
+    if (control) control.disabled = locked;
+  }
+  for (const id of ["configTeamId", "configIosDeploymentTarget"]) {
+    const control = $(id);
+    if (control) control.disabled = locked;
+  }
+}
+
+function resetBuildProfileSelect(value = "") {
+  const select = $("configBuildProfile");
+  if (!select) return;
+  select.innerHTML = "";
+  const noneOption = document.createElement("option");
+  noneOption.value = "";
+  noneOption.textContent = "（不使用 Build Profile，按传统 Build Settings 场景列表）";
+  select.appendChild(noneOption);
+  if (value) {
+    const legacyOption = document.createElement("option");
+    legacyOption.value = value;
+    legacyOption.textContent = buildProfileDisplayName(value);
+    select.appendChild(legacyOption);
+  }
+  select.value = value || "";
+  const hint = $("configBuildProfileHint");
+  if (hint) {
+    hint.textContent = "留空使用传统场景列表；选中后按该 Build Profile 的场景列表与平台设置构建，且会校验目标平台与打包平台一致。";
+  }
+  updateAppInfoProfileHint();
+}
+
+function renderBuildProfileHint() {
+  const hint = $("configBuildProfileHint");
+  const select = $("configBuildProfile");
+  if (!hint || !select) return;
+  updateAppInfoProfileHint();
+  const platform = $("configBuildPlatform").value || "ios";
+  const value = select.value;
+  const targets = buildProfileTargetsForPlatform(platform).join(" / ") || "任意";
+  if (!value) {
+    hint.textContent = `留空使用传统场景列表；当前打包平台 ${platform} 需要 Build Profile 目标平台为 ${targets}。`;
+    return;
+  }
+  const profile = (state.buildProfiles || []).find((item) => item.assetPath.toLowerCase() === value.toLowerCase());
+  if (!profile) {
+    hint.textContent = `已选择 ${buildProfileDisplayName(value)}（未在当前 Unity 工程扫描结果中，保存/打包前会校验文件是否存在）。`;
+    return;
+  }
+  if (!isBuildProfileCompatible(platform, profile)) {
+    hint.textContent = `⚠ ${buildProfileDisplayName(profile)} 的目标平台是 ${profile.buildTargetName}，与当前打包平台 ${platform}（需要 ${targets}）不匹配。`;
+    return;
+  }
+  hint.textContent = `已选择 ${buildProfileDisplayName(profile)}（${profile.buildTargetName}），目标平台匹配。`;
+}
+
+function applyDetectedUnityVersion(detectedVersion, force = false) {
+  const input = $("configUnityVersion");
+  if (!input) return;
+  const detected = String(detectedVersion || "").trim();
+  if (!detected) return;
+  const current = input.value.trim();
+  if (force || !current || current === state.autoFilledUnityVersion) {
+    input.value = detected;
+    state.autoFilledUnityVersion = detected;
+  }
+}
+
+async function scanBuildProfiles(options = {}) {
+  const select = $("configBuildProfile");
+  if (!select) return;
+  const keepValue = options.value !== undefined ? options.value : select.value;
+  const projectId = $("configProject")?.value || "";
+  const hint = $("configBuildProfileHint");
+  if (!projectId) {
+    resetBuildProfileSelect(keepValue);
+    renderBuildProfileHint();
+    return;
+  }
+  if (hint) hint.textContent = "正在扫描 Unity 工程 Assets/**/*.asset 中的 Build Profile…";
+  try {
+    const result = await api("/api/build-profiles/scan", {
+      method: "POST",
+      body: JSON.stringify({
+        projectId,
+        configId: state.editingConfigId || null,
+        projectDirectoryName: $("configProjectDirectoryName").value || null,
+        unityProjectRelativePath: $("configUnityRelativePath").value || ".",
+      }),
+    });
+    state.buildProfiles = result.profiles || [];
+    applyDetectedUnityVersion(result.unityVersion, options.forceUnityVersion);
+    const platform = $("configBuildPlatform").value || "ios";
+    select.innerHTML = "";
+    const noneOption = document.createElement("option");
+    noneOption.value = "";
+    noneOption.textContent = "（不使用 Build Profile，按传统 Build Settings 场景列表）";
+    select.appendChild(noneOption);
+    for (const profile of state.buildProfiles) {
+      const compatible = isBuildProfileCompatible(platform, profile);
+      const option = document.createElement("option");
+      option.value = profile.assetPath;
+      option.textContent = `${buildProfileDisplayName(profile)}（${profile.buildTargetName}${compatible ? "" : "，平台不匹配"}）`;
+      option.disabled = !compatible;
+      select.appendChild(option);
+    }
+    if (keepValue && !state.buildProfiles.some((item) => item.assetPath.toLowerCase() === keepValue.toLowerCase())) {
+      const legacyOption = document.createElement("option");
+      legacyOption.value = keepValue;
+      legacyOption.textContent = `${buildProfileDisplayName(keepValue)}（未在当前 Unity 工程中找到）`;
+      select.appendChild(legacyOption);
+    }
+    select.value = keepValue || "";
+    if (!result.exists) {
+      hint.textContent = `Unity 工程目录不存在：${result.unityProjectRoot}（打包前仍会校验）`;
+    } else if (state.buildProfiles.length === 0) {
+      hint.textContent = `已扫描 ${result.unityProjectRoot}：Assets 下没有找到 Build Profile 资产。`;
+    } else {
+      const expected = (result.expectedTargets || {})[platform] || "任意";
+      hint.textContent = `已扫描 ${result.unityProjectRoot}，共 ${state.buildProfiles.length} 个 Build Profile（当前打包平台 ${platform} 需要 ${expected}）。`;
+      renderBuildProfileHint();
+    }
+  } catch (error) {
+    if (hint) hint.textContent = `扫描 Build Profile 失败：${error?.message || error}`;
+  }
 }
 
 function toggleUploadSections() {
@@ -2340,10 +3036,11 @@ function fillConfigFormFromJson(content, config) {
   $("configPath").value = config.configPath || "";
   $("configFileName").value = fileNameFromPath(config.configPath);
   $("configProjectDirectoryName").value = content.projectDirectoryName || "";
+  state.autoFilledUnityVersion = "";
   $("configUnityRelativePath").value = content.unityProjectRelativePath || ".";
   $("configUnityVersion").value = content.unityVersion || "";
   $("configUnityExecutablePath").value = content.unityExecutablePath || "";
-  $("configBuildProfile").value = content.buildProfile || "";
+  resetBuildProfileSelect(content.buildProfile || "");
   $("configProductName").value = content.productName || "";
   $("configBundleIdentifier").value = content.bundleIdentifier || "";
   $("configBuildNumber").value = content.buildNumber || "1";
@@ -2395,7 +3092,19 @@ function fillConfigFormFromJson(content, config) {
   $("configTaptapServerSecret").value = content.taptapServerSecret || "";
   $("configTaptapUploadEnabled").checked = Boolean(content.taptapUploadEnabled);
   $("configTaptapApiEndpoint").value = content.taptapApiEndpoint || "https://cloud.tapapis.cn";
+  $("configSteamOutputDirectory").value = content.steamOutputDirectory || "";
+  $("configSteamExecutablePath").value = content.steamExecutablePath || "";
+  $("configSteamUploadEnabled").checked = Boolean(content.steamUploadEnabled);
+  $("configSteamCmdPath").value = content.steamCmdPath || "";
+  $("configSteamAppId").value = content.steamAppId || "";
+  $("configSteamDepotId").value = content.steamDepotId || "";
+  $("configSteamUsername").value = content.steamUsername || "";
+  $("configSteamPassword").value = content.steamPassword || "";
+  $("configSteamBuildDescription").value = content.steamBuildDescription || "";
+  $("configSteamBranch").value = content.steamBranch || "";
+  $("configSteamPreview").checked = Boolean(content.steamPreview);
   togglePlatformFields();
+  scanBuildProfiles({ value: content.buildProfile || "" });
 }
 
 function deleteConfig(configId) {
@@ -2550,6 +3259,10 @@ function renderConfigsSelects() {
   if (state.configs.some((config) => config.id === selectedBuildConfig && config.projectId === $("buildProject").value)) {
     $("buildConfig").value = selectedBuildConfig;
   }
+  if (!state.initialConfigScanDone && canManageProjects()) {
+    state.initialConfigScanDone = true;
+    scanBuildProfiles();
+  }
 }
 
 function renderBuildConfigs() {
@@ -2688,6 +3401,7 @@ async function refreshJobModal(jobId) {
   $("jobModalDetail").innerHTML = [
     ["状态", statusLabel(job.status)],
     ["平台", platformLabel(job.buildPlatform || "ios")],
+    ["Build Profile", job.buildProfile || "-"],
     ["分支", job.branch],
     ["Build Number", job.buildNumber],
     ["Worker", job.workerId || "-"],

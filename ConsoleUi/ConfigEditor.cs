@@ -232,7 +232,7 @@ internal static class ConfigEditor
         new(28, "配置文件信息", "Build Platform", config => Display(config.BuildPlatform), config =>
         {
             string previousPlatform = config.BuildPlatform;
-            string platform = ConsolePrompts.AskChoice("Build Platform", [BuildPlatforms.Ios, BuildPlatforms.Android, BuildPlatforms.Taptap, BuildPlatforms.Tiktok], Default(config.BuildPlatform, BuildPlatforms.Ios));
+            string platform = ConsolePrompts.AskChoice("Build Platform", [BuildPlatforms.Ios, BuildPlatforms.Android, BuildPlatforms.Taptap, BuildPlatforms.Tiktok, BuildPlatforms.Steam], Default(config.BuildPlatform, BuildPlatforms.Ios));
             if (previousPlatform == platform)
             {
                 return true;
@@ -252,6 +252,7 @@ internal static class ConfigEditor
                 BuildPlatforms.Android => DefaultUnityBuildMethods.Android,
                 BuildPlatforms.Taptap => DefaultUnityBuildMethods.Taptap,
                 BuildPlatforms.Tiktok => DefaultUnityBuildMethods.Tiktok,
+                BuildPlatforms.Steam => DefaultUnityBuildMethods.Steam,
                 _ => DefaultUnityBuildMethods.Ios
             };
             Console.WriteLine($"已切换到 {platform}。另一平台的专有字段已隐藏但保留。");
@@ -386,7 +387,62 @@ internal static class ConfigEditor
         {
             config.TaptapApiEndpoint = AskString("TapTap API Endpoint", config.TaptapApiEndpoint);
             return true;
-        }) { IsVisible = config => config.IsTaptap }
+        }) { IsVisible = config => config.IsTaptap },
+        new(76, "Steam", "Steam Output Directory", config => Display(config.SteamOutputDirectory), config =>
+        {
+            config.SteamOutputDirectory = AskString("Steam Output Directory", config.SteamOutputDirectory);
+            return true;
+        }) { IsVisible = config => config.IsSteam },
+        new(77, "Steam", "Steam Executable Path", config => Display(config.SteamExecutablePath), config =>
+        {
+            config.SteamExecutablePath = AskString("Steam Executable Path（.exe）", config.SteamExecutablePath);
+            return true;
+        }) { IsVisible = config => config.IsSteam },
+        new(78, "Steam", "Steam Upload Enabled", config => BoolText(config.SteamUploadEnabled), config =>
+        {
+            config.SteamUploadEnabled = ConsolePrompts.AskBool("Steam Upload Enabled", config.SteamUploadEnabled);
+            return true;
+        }) { IsVisible = config => config.IsSteam },
+        new(79, "Steam", "Steam Cmd Path", config => Display(config.SteamCmdPath), config =>
+        {
+            config.SteamCmdPath = AskString("Steam Cmd Path（steamcmd.exe 路径，留空从 PATH 查找）", config.SteamCmdPath);
+            return true;
+        }) { IsVisible = config => config.IsSteam },
+        new(80, "Steam", "Steam App ID", config => Display(config.SteamAppId), config =>
+        {
+            config.SteamAppId = AskString("Steam App ID", config.SteamAppId);
+            return true;
+        }) { IsVisible = config => config.IsSteam },
+        new(81, "Steam", "Steam Depot ID", config => Display(config.SteamDepotId), config =>
+        {
+            config.SteamDepotId = AskString("Steam Depot ID", config.SteamDepotId);
+            return true;
+        }) { IsVisible = config => config.IsSteam },
+        new(82, "Steam", "Steam Username", config => Display(config.SteamUsername), config =>
+        {
+            config.SteamUsername = AskString("Steam Username（steamcmd 登录账号）", config.SteamUsername);
+            return true;
+        }) { IsVisible = config => config.IsSteam },
+        new(83, "Steam", "Steam Password", config => SecretDisplay(config.SteamPassword), config =>
+        {
+            config.SteamPassword = AskSecret("Steam Password（steamcmd 登录密码）", config.SteamPassword);
+            return true;
+        }) { IsVisible = config => config.IsSteam },
+        new(84, "Steam", "Steam Build Description", config => Display(config.SteamBuildDescription), config =>
+        {
+            config.SteamBuildDescription = AskString("Steam Build Description", config.SteamBuildDescription);
+            return true;
+        }) { IsVisible = config => config.IsSteam },
+        new(85, "Steam", "Steam Branch (SetLive)", config => Display(config.SteamBranch), config =>
+        {
+            config.SteamBranch = AskString("Steam Branch (SetLive，留空不上线到分支)", config.SteamBranch);
+            return true;
+        }) { IsVisible = config => config.IsSteam },
+        new(86, "Steam", "Steam Preview", config => BoolText(config.SteamPreview), config =>
+        {
+            config.SteamPreview = ConsolePrompts.AskBool("Steam Preview（只验证不上传）", config.SteamPreview);
+            return true;
+        }) { IsVisible = config => config.IsSteam }
     ];
 
     public static void Run(string configPath)
@@ -490,6 +546,10 @@ internal static class ConfigEditor
         if (config.IsTaptap)
         {
             Console.WriteLine($"TapTap: upload={config.TaptapUploadEnabled}, appId={Display(config.TaptapAppId)}, apk={Display(config.TaptapApkPath)}");
+        }
+        if (config.IsSteam)
+        {
+            Console.WriteLine($"Steam: upload={config.SteamUploadEnabled}, appId={Display(config.SteamAppId)}, depotId={Display(config.SteamDepotId)}, exe={Display(config.SteamExecutablePath)}");
         }
         Console.WriteLine($"工作区: {config.WorkspaceRoot}");
         Console.WriteLine($"产物: {config.ArtifactsRoot}");
@@ -680,6 +740,7 @@ internal static class ConfigEditor
         if (config.IsAndroid) return "Android";
         if (config.IsTaptap) return "TapTap";
         if (config.IsTiktok) return "TikTok";
+        if (config.IsSteam) return "Steam";
         return "iOS";
     }
 

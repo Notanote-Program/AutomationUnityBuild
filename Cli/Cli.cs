@@ -103,6 +103,7 @@ internal static class Cli
             BuildPlatforms.Android => "build-android.json",
             BuildPlatforms.Taptap => "build-taptap.json",
             BuildPlatforms.Tiktok => "build-tiktok.json",
+            BuildPlatforms.Steam => "build-steam.json",
             _ => "build-ios.json"
         };
         string template = options.TemplatePlatform switch
@@ -110,6 +111,7 @@ internal static class Cli
             BuildPlatforms.Android => SampleFiles.BuildAndroidConfigJson,
             BuildPlatforms.Taptap => SampleFiles.BuildTaptapConfigJson,
             BuildPlatforms.Tiktok => SampleFiles.BuildTiktokConfigJson,
+            BuildPlatforms.Steam => SampleFiles.BuildSteamConfigJson,
             _ => SampleFiles.BuildIosConfigJson
         };
         string path = Path.GetFullPath(options.ConfigWasSpecified ? options.ConfigPath : defaultFileName);
@@ -169,6 +171,11 @@ internal static class Cli
             if (File.Exists("build-tiktok.json"))
             {
                 return "build-tiktok.json";
+            }
+
+            if (File.Exists("build-steam.json"))
+            {
+                return "build-steam.json";
             }
 
             return options.ConfigPath;

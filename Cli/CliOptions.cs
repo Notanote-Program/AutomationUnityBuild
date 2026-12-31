@@ -66,7 +66,7 @@ internal sealed record CliOptions(
                     templatePlatform = NextValue(enumerator, arg).Trim().ToLowerInvariant();
                     if (!BuildPlatforms.IsKnown(templatePlatform))
                     {
-                        throw new ArgumentException("--platform 必须是 ios、android、taptap 或 tiktok。");
+                        throw new ArgumentException("--platform 必须是 ios、android、taptap、tiktok 或 steam。");
                     }
                     break;
                 default:

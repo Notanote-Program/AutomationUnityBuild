@@ -25,7 +25,9 @@ internal sealed record BuildPaths(
     string AabOutputPath,
     string TiktokWebglOutputDirectory,
     string TaptapOutputDirectory,
-    string TaptapApkPath)
+    string TaptapApkPath,
+    string SteamOutputDirectory,
+    string SteamExecutablePath)
 {
     public static BuildPaths Create(BuildConfig config)
     {
@@ -56,6 +58,11 @@ internal sealed record BuildPaths(
             config.TaptapApkPath,
             taptapOutputDirectory,
             TaptapFileNames.ToUploadFileName($"{productFileName}.apk"));
+        string steamOutputDirectory = ResolvePath(config.SteamOutputDirectory, artifactsRunRoot, "Steam");
+        string steamExecutablePath = ResolvePath(
+            config.SteamExecutablePath,
+            steamOutputDirectory,
+            $"{productFileName}.exe");
 
         return new BuildPaths(
             runId,
@@ -82,7 +89,9 @@ internal sealed record BuildPaths(
             aabOutputPath,
             tiktokWebglOutputDirectory,
             taptapOutputDirectory,
-            taptapApkPath);
+            taptapApkPath,
+            steamOutputDirectory,
+            steamExecutablePath);
     }
 
     private static string ProjectDirectoryName(BuildConfig config)

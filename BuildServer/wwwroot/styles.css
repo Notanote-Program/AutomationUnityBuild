@@ -1138,6 +1138,28 @@ label {
   background: #d7eaf7;
 }
 
+.field-help-tooltip {
+  position: fixed;
+  z-index: 3000;
+  max-width: 320px;
+  padding: 8px 10px;
+  background: #1f2937;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.55;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.field-help-tooltip strong {
+  font-weight: 700;
+}
+
 input,
 select,
 textarea {
@@ -1193,6 +1215,14 @@ input[type="checkbox"] {
 input:disabled {
   background: var(--panel-soft);
   color: #93a8bf;
+}
+
+#appInfoSection.profile-locked .form-grid {
+  opacity: 0.65;
+}
+
+#appInfoSection.profile-locked label {
+  cursor: not-allowed;
 }
 
 .form-error {
@@ -1349,6 +1379,16 @@ input:disabled {
 
 .config-section summary span {
   font-size: 15px;
+}
+
+.summary-title-with-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.summary-title-with-check input[type="checkbox"] {
+  cursor: pointer;
 }
 
 .config-section summary small {

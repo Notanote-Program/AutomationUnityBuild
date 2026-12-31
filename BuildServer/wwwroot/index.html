@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Unity 自动化打包平台</title>
-  <link rel="stylesheet" href="/styles.css?v=20261230-scm-workspace-auto">
+  <link rel="stylesheet" href="/styles.css?v=20261231-bp-lock-ios">
 </head>
 <body>
   <main id="app">
@@ -163,6 +163,7 @@
                   <option value="android">Android APK/AAB</option>
                   <option value="taptap">TapTap APK</option>
                   <option value="tiktok">TikTok 小游戏</option>
+                  <option value="steam">Steam（Windows 64 位）</option>
                 </select>
               </label>
               <div class="config-mode-toggle">
@@ -204,9 +205,22 @@
                   </summary>
                   <div class="form-grid">
                     <label>Unity 工程相对路径<input id="configUnityRelativePath" value="." placeholder="相对于仓库根目录，如 . 或 Client"></label>
-                    <label>Unity 版本<input id="configUnityVersion" placeholder="2022.3.62f2c1"></label>
+                    <label>Unity 版本
+                      <div class="branch-picker">
+                        <input id="configUnityVersion" placeholder="2022.3.62f2c1">
+                        <button id="configUnityVersionRefreshBtn" class="secondary" type="button" title="从当前 Unity 工程的 ProjectSettings/ProjectVersion.txt 读取版本号">读取项目</button>
+                      </div>
+                    </label>
                     <label>Unity 完整路径<input id="configUnityExecutablePath" placeholder="绝对路径，留空自动从版本推导"></label>
-                    <label>Build Profile<input id="configBuildProfile" placeholder="Assets/Settings/Build Profiles/AndroidRelease.asset（Unity 6000+，留空用传统场景列表）"></label>
+                    <label class="span-2">Build Profile（Unity 6000+，从项目 Assets 扫描）
+                      <div class="branch-picker">
+                        <select id="configBuildProfile">
+                          <option value="">（不使用 Build Profile，按传统 Build Settings 场景列表）</option>
+                        </select>
+                        <button id="configBuildProfileRefreshBtn" class="secondary" type="button" title="扫描 Unity 工程 Assets/**/*.asset 中的 Build Profile 资产">扫描 Build Profile</button>
+                      </div>
+                      <span id="configBuildProfileHint" class="muted small">留空使用传统场景列表；选中后按该 Build Profile 的场景列表与平台设置构建，且会校验目标平台与打包平台一致。</span>
+                    </label>
                   </div>
                 </details>
 
@@ -215,6 +229,7 @@
                     <span>App 信息与版本号</span>
                     <small>包名、产品名、版本号和 Build Number</small>
                   </summary>
+                  <p id="configAppInfoProfileHint" class="muted small hidden" style="margin: 0 12px 10px;">已选择 Build Profile：下面这些信息由 Build Profile（或 Unity 工程）决定，当前不可编辑；如需覆盖，请先取消选择 Build Profile。</p>
                   <div class="form-grid">
                     <label>Product Name<input id="configProductName" placeholder="Your Game"></label>
                     <label>Bundle Identifier<input id="configBundleIdentifier" placeholder="com.company.game"></label>
@@ -414,6 +429,39 @@
                     </div>
                   </details>
                 </div>
+
+                <div id="steamConfigFields" class="platform-section hidden">
+                  <details class="config-section" open>
+                    <summary>
+                      <span>Steam 输出（Windows 64 位）</span>
+                      <small>Steam 内容目录 = exe 所在目录</small>
+                    </summary>
+                    <div class="form-grid">
+                      <label>Steam 输出目录<input id="configSteamOutputDirectory" placeholder="留空使用默认 Steam 目录"></label>
+                      <label>Steam 可执行文件路径<input id="configSteamExecutablePath" placeholder="留空自动生成，必须以 .exe 结尾"></label>
+                    </div>
+                  </details>
+
+                  <details id="steamUploadSection" class="config-section optional-section" open>
+                    <summary>
+                      <span class="summary-title-with-check">
+                        <input id="configSteamUploadEnabled" type="checkbox" title="勾选后打包完成自动上传到 Steam；不勾选则只在本地构建，不上传">
+                        <span>Steam 上传（steamcmd）</span>
+                      </span>
+                      <small>勾选上方复选框后，打包完成自动上传；配置项：App ID、Depot ID、steamcmd 路径与账号</small>
+                    </summary>
+                    <div class="form-grid">
+                      <label>Steam App ID<input id="configSteamAppId" placeholder="Steam 应用数字 ID"></label>
+                      <label>Steam Depot ID<input id="configSteamDepotId" placeholder="Steam Depot 数字 ID"></label>
+                      <label>SteamCmd 路径<input id="configSteamCmdPath" placeholder="留空从 PATH 查找，如 C:\steamcmd\steamcmd.exe"></label>
+                      <label>Steam 账号<input id="configSteamUsername" placeholder="steamcmd 登录用户名"></label>
+                      <label>Steam 密码<input id="configSteamPassword" type="password" placeholder="steamcmd 登录密码"></label>
+                      <label>构建说明<input id="configSteamBuildDescription" placeholder="留空自动生成"></label>
+                      <label>上线分支（SetLive）<input id="configSteamBranch" placeholder="留空不上线，例如 beta / default"></label>
+                      <label><input id="configSteamPreview" type="checkbox"> Preview（只验证不上传）</label>
+                    </div>
+                  </details>
+                </div>
               </div>
               <label><input id="configAllowMcp" type="checkbox"> 允许 MCP 使用</label>
               <div class="form-actions">
@@ -475,6 +523,7 @@
                     <option value="android">Android</option>
                     <option value="taptap">TapTap APK</option>
                     <option value="tiktok">TikTok 小游戏</option>
+                    <option value="steam">Steam（Windows 64 位）</option>
                   </select>
                 </label>
                 <label title="仓库目录名：工作区里的项目文件夹名，实际代码目录 = Workspace Root/仓库目录名。留空时按仓库地址自动推断。">
@@ -1344,6 +1393,6 @@
   </section>
 
   <script src="/runtime.js?v=20260820-sky-fresh"></script>
-  <script src="/app.js?v=20261230-scm-workspace-auto"></script>
+  <script src="/app.js?v=20261231-bp-lock-ios"></script>
 </body>
 </html>

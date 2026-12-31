@@ -40,6 +40,11 @@ internal sealed class PathSafetyValidator(BuildRunContext context)
             RequireUnderAnyRoot(_paths.TaptapOutputDirectory, [_paths.ArtifactsRunRoot], "TapTap 输出目录");
             RequireParentUnderAnyRoot(_paths.TaptapApkPath, [_paths.ArtifactsRunRoot], "TapTap APK 输出路径");
         }
+        else if (_config.IsSteam)
+        {
+            RequireUnderAnyRoot(_paths.SteamOutputDirectory, [_paths.ArtifactsRunRoot], "Steam 输出目录");
+            RequireParentUnderAnyRoot(_paths.SteamExecutablePath, [_paths.ArtifactsRunRoot], "Steam 可执行文件路径");
+        }
         else
         {
             RequireUnderAnyRoot(_paths.XcodeOutputDirectory, [_paths.ArtifactsRunRoot], "Xcode 输出目录");

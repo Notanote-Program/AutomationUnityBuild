@@ -49,6 +49,7 @@ public static class ApiRoutes
         app.MapDelete("/api/configs/{configId}", DeleteConfigAsync);
         app.MapPost("/api/config-files", CreateConfigFileAsync);
         app.MapPut("/api/config-files/{configId}", UpdateConfigFileAsync);
+        app.MapPost("/api/build-profiles/scan", ScanBuildProfilesAsync);
 
         app.MapPost("/api/builds", StartBuildAsync);
         app.MapGet("/api/builds", ListJobsAsync);
@@ -606,6 +607,7 @@ public static class ApiRoutes
 
                 string configName = Required(request.Name, "配置名称");
                 string buildPlatform = NormalizeBuildPlatform(request.BuildPlatform ?? project.DefaultBuildPlatform);
+                ValidateBuildProfileForRequest(project, request, buildPlatform, options);
                 string configRoot = options.AllowedConfigRoots.FirstOrDefault()
                     ?? throw new InvalidOperationException("服务端没有配置允许的配置文件目录。");
                 string fileName = SafeConfigFileName(request.FileName, configName, buildPlatform);
@@ -658,6 +660,168 @@ public static class ApiRoutes
         catch (Exception ex) when (IsClientInputError(ex))
         {
             return ApiDiagnostics.ClientError(context, ex);
+        }
+    }
+
+    private static async Task<IResult> ScanBuildProfilesAsync(BuildProfileScanRequest request, HttpContext context, AuthService auth, JsonDatabase database, BuildServerOptions options)
+    {
+        CurrentUser? user = await auth.GetUserAsync(context);
+        if (user is null) return Results.Unauthorized();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
+
+        try
+        {
+            string projectId = Required(request.ProjectId, "项目");
+            ProjectRecord project = await database.ReadAsync(db => db.Projects.FirstOrDefault(p => p.Id == projectId && p.Enabled))
+                ?? throw new InvalidOperationException("项目不存在或已禁用。");
+            if (!CanAccessProject(user, project.Id)) return ApiDiagnostics.Forbidden(context);
+
+            string? projectDirectoryName = request.ProjectDirectoryName;
+            string? unityRelativePath = request.UnityProjectRelativePath;
+            string configBuildProfile = "";
+            if (!string.IsNullOrWhiteSpace(request.ConfigId))
+            {
+                BuildConfigRecord? config = await database.ReadAsync(db =>
+                    db.Configs.FirstOrDefault(item => item.Id == request.ConfigId && item.ProjectId == project.Id));
+                if (config is not null)
+                {
+                    try
+                    {
+                        string configPath = ValidatePathUnderAllowedRoots(config.ConfigPath, options.AllowedConfigRoots, "配置文件路径");
+                        if (File.Exists(configPath))
+                        {
+                            JsonObject configJson = JsonNode.Parse(File.ReadAllText(configPath))?.AsObject() ?? [];
+                            if (string.IsNullOrWhiteSpace(projectDirectoryName))
+                            {
+                                projectDirectoryName = configJson["projectDirectoryName"]?.GetValue<string>();
+                            }
+
+                            if (string.IsNullOrWhiteSpace(unityRelativePath))
+                            {
+                                unityRelativePath = configJson["unityProjectRelativePath"]?.GetValue<string>();
+                            }
+
+                            configBuildProfile = NormalizeBuildProfile(configJson["buildProfile"]?.GetValue<string>());
+                        }
+                    }
+                    catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+                    {
+                        // 配置文件读取失败不影响扫描，回退使用请求参数
+                    }
+                }
+            }
+
+            string unityProjectRoot = ResolveUnityProjectRoot(project, projectDirectoryName, unityRelativePath);
+            if (options.AllowedWorkspaceRoots.Count > 0 &&
+                !options.AllowedWorkspaceRoots.Any(root => BuildServerPathSafety.IsSafeSameOrChild(unityProjectRoot, root)))
+            {
+                throw new InvalidOperationException($"Unity 工程目录不在服务端允许的工作区目录内: {unityProjectRoot}");
+            }
+
+            bool exists = Directory.Exists(unityProjectRoot);
+            string? unityVersion = exists ? TryReadUnityProjectVersion(unityProjectRoot) : null;
+            List<BuildProfileAsset> profiles = exists ? BuildProfileScanner.Scan(unityProjectRoot).ToList() : [];
+            return Results.Ok(new
+            {
+                exists,
+                unityProjectRoot,
+                unityVersion,
+                configBuildProfile,
+                profiles = profiles.Select(profile => new
+                {
+                    assetPath = profile.AssetPath,
+                    name = profile.Name,
+                    buildTarget = profile.BuildTarget,
+                    buildTargetName = profile.BuildTargetName,
+                    platform = profile.Platform
+                }).ToList(),
+                expectedTargets = new Dictionary<string, string>
+                {
+                    [BuildPlatforms.Ios] = BuildProfileScanner.ExpectedTargetDescription(BuildProfileScanner.PlatformIos),
+                    [BuildPlatforms.Android] = BuildProfileScanner.ExpectedTargetDescription(BuildProfileScanner.PlatformAndroid),
+                    [BuildPlatforms.Taptap] = BuildProfileScanner.ExpectedTargetDescription(BuildProfileScanner.PlatformTaptap),
+                    [BuildPlatforms.Tiktok] = BuildProfileScanner.ExpectedTargetDescription(BuildProfileScanner.PlatformTiktok),
+                    [BuildPlatforms.Steam] = BuildProfileScanner.ExpectedTargetDescription(BuildProfileScanner.PlatformSteam)
+                }
+            });
+        }
+        catch (Exception ex) when (IsClientInputError(ex))
+        {
+            return ApiDiagnostics.ClientError(context, ex);
+        }
+    }
+
+    private static string ResolveUnityProjectRoot(ProjectRecord project, string? projectDirectoryName, string? unityProjectRelativePath)
+    {
+        string workspaceRoot = Path.GetFullPath(BuildServerEnvironment.ExpandHome(project.WorkspaceRoot));
+        string directoryName = string.IsNullOrWhiteSpace(projectDirectoryName)
+            ? DeriveProjectDirectoryName(project)
+            : SafePathComponent(projectDirectoryName.Trim(), "仓库目录名");
+        string unityRelativePath = string.IsNullOrWhiteSpace(unityProjectRelativePath) ? "." : unityProjectRelativePath.Trim();
+        return Path.GetFullPath(Path.Combine(workspaceRoot, directoryName, unityRelativePath));
+    }
+
+    private static string? TryReadUnityProjectVersion(string unityProjectRoot)
+    {
+        try
+        {
+            string versionFile = Path.Combine(unityProjectRoot, "ProjectSettings", "ProjectVersion.txt");
+            if (!File.Exists(versionFile))
+            {
+                return null;
+            }
+
+            foreach (string line in File.ReadLines(versionFile))
+            {
+                string trimmed = line.Trim();
+                if (trimmed.StartsWith("m_EditorVersion:", StringComparison.Ordinal))
+                {
+                    string value = trimmed["m_EditorVersion:".Length..].Trim();
+                    return value.Length == 0 ? null : value;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+        {
+            // 读取失败不影响扫描，前端保持原值即可
+        }
+
+        return null;
+    }
+
+    private static void ValidateBuildProfileForRequest(ProjectRecord project, BuildConfigFileRequest request, string buildPlatform, BuildServerOptions options)
+    {
+        string buildProfile = NormalizeBuildProfile(request.BuildProfile);
+        if (string.IsNullOrWhiteSpace(buildProfile))
+        {
+            return;
+        }
+
+        string unityProjectRoot;
+        try
+        {
+            unityProjectRoot = ResolveUnityProjectRoot(project, request.ProjectDirectoryName, request.UnityProjectRelativePath);
+        }
+        catch (InvalidOperationException)
+        {
+            return; // 仓库目录名等格式问题由 BuildConfigJson 自己报错
+        }
+
+        if (!Directory.Exists(unityProjectRoot))
+        {
+            return; // 构建机还没同步过这个仓库时，打包前 UnityProjectValidator 会再次校验
+        }
+
+        if (options.AllowedWorkspaceRoots.Count > 0 &&
+            !options.AllowedWorkspaceRoots.Any(root => BuildServerPathSafety.IsSafeSameOrChild(unityProjectRoot, root)))
+        {
+            return; // 不在服务端允许目录内时不做文件校验（构建前会报路径白名单错误）
+        }
+
+        string? error = BuildProfileScanner.ValidateProfileForPlatform(unityProjectRoot, buildProfile, buildPlatform);
+        if (error is not null)
+        {
+            throw new InvalidOperationException(error);
         }
     }
 
@@ -760,6 +924,7 @@ public static class ApiRoutes
 
                 string configName = Required(request.Name, "配置名称");
                 string buildPlatform = NormalizeBuildPlatform(request.BuildPlatform ?? project.DefaultBuildPlatform);
+                ValidateBuildProfileForRequest(project, request, buildPlatform, options);
                 string configPath = ValidatePathUnderAllowedRoots(record.ConfigPath, options.AllowedConfigRoots, "配置文件路径");
 
                 string? dir2 = Path.GetDirectoryName(configPath);
@@ -3032,6 +3197,10 @@ public static class ApiRoutes
         {
             AddTiktokConfig(json, request);
         }
+        else if (buildPlatform == BuildPlatforms.Steam)
+        {
+            AddSteamConfig(json, request);
+        }
         else
         {
             AddIosConfig(json, request);
@@ -3252,6 +3421,60 @@ public static class ApiRoutes
         json["taptapApiEndpoint"] = taptapApiEndpoint;
     }
 
+    private static void AddSteamConfig(JsonObject json, BuildConfigFileRequest request)
+    {
+        string steamOutputDirectory = (request.SteamOutputDirectory ?? "").Trim();
+        string steamExecutablePath = (request.SteamExecutablePath ?? "").Trim();
+        string steamCmdPath = (request.SteamCmdPath ?? "").Trim();
+        string steamAppId = (request.SteamAppId ?? "").Trim();
+        string steamDepotId = (request.SteamDepotId ?? "").Trim();
+        string steamUsername = (request.SteamUsername ?? "").Trim();
+        string steamPassword = request.SteamPassword ?? "";
+        string steamBuildDescription = (request.SteamBuildDescription ?? "").Trim();
+        string steamBranch = (request.SteamBranch ?? "").Trim();
+
+        if (!string.IsNullOrWhiteSpace(steamExecutablePath) &&
+            !steamExecutablePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Steam 可执行文件路径必须以 .exe 结尾。");
+        }
+
+        if (request.SteamUploadEnabled)
+        {
+            if (string.IsNullOrWhiteSpace(steamAppId) || !steamAppId.All(char.IsDigit))
+            {
+                throw new InvalidOperationException("启用 Steam 上传时，必须填写数字 Steam App ID。");
+            }
+
+            if (string.IsNullOrWhiteSpace(steamDepotId) || !steamDepotId.All(char.IsDigit))
+            {
+                throw new InvalidOperationException("启用 Steam 上传时，必须填写数字 Steam Depot ID。");
+            }
+
+            if (string.IsNullOrWhiteSpace(steamUsername))
+            {
+                throw new InvalidOperationException("启用 Steam 上传时，必须填写 steamcmd 登录账号 Steam Username。");
+            }
+
+            if (string.IsNullOrWhiteSpace(steamPassword))
+            {
+                throw new InvalidOperationException("启用 Steam 上传时，必须填写 steamcmd 登录密码 Steam Password。");
+            }
+        }
+
+        json["steamOutputDirectory"] = steamOutputDirectory;
+        json["steamExecutablePath"] = steamExecutablePath;
+        json["steamUploadEnabled"] = request.SteamUploadEnabled;
+        json["steamCmdPath"] = steamCmdPath;
+        json["steamAppId"] = steamAppId;
+        json["steamDepotId"] = steamDepotId;
+        json["steamUsername"] = steamUsername;
+        json["steamPassword"] = steamPassword;
+        json["steamBuildDescription"] = steamBuildDescription;
+        json["steamBranch"] = steamBranch;
+        json["steamPreview"] = request.SteamPreview;
+    }
+
     private static void EnsureConfigPathUnique(BuildServerDatabase db, string currentConfigId, string projectId, string configPath)
     {
         if (db.Configs.Any(config =>
@@ -3368,7 +3591,7 @@ public static class ApiRoutes
         string buildPlatform = BuildPlatforms.Normalize(value);
         if (!BuildPlatforms.IsKnown(buildPlatform))
         {
-            throw new InvalidOperationException("Build Platform 只能是 ios、android、taptap 或 tiktok。");
+            throw new InvalidOperationException("Build Platform 只能是 ios、android、taptap、tiktok 或 steam。");
         }
 
         return buildPlatform;
@@ -3394,6 +3617,7 @@ public static class ApiRoutes
             BuildPlatforms.Android => DefaultUnityBuildMethods.Android,
             BuildPlatforms.Taptap => DefaultUnityBuildMethods.Taptap,
             BuildPlatforms.Tiktok => DefaultUnityBuildMethods.Tiktok,
+            BuildPlatforms.Steam => DefaultUnityBuildMethods.Steam,
             _ => DefaultUnityBuildMethods.Ios
         };
     }

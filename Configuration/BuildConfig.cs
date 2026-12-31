@@ -213,6 +213,15 @@ internal sealed partial class BuildConfig
         TaptapApiEndpoint = string.IsNullOrWhiteSpace(TaptapApiEndpoint)
             ? TaptapDefaults.ApiEndpoint
             : TaptapApiEndpoint.Trim();
+        SteamOutputDirectory ??= "";
+        SteamExecutablePath ??= "";
+        SteamCmdPath = (SteamCmdPath ?? "").Trim();
+        SteamAppId = (SteamAppId ?? "").Trim();
+        SteamDepotId = (SteamDepotId ?? "").Trim();
+        SteamUsername = (SteamUsername ?? "").Trim();
+        SteamPassword ??= "";
+        SteamBuildDescription = (SteamBuildDescription ?? "").Trim();
+        SteamBranch = (SteamBranch ?? "").Trim();
     }
 
     private static string NormalizeBuildProfile(string? value)
@@ -260,7 +269,7 @@ internal sealed partial class BuildConfig
     {
         if (!BuildPlatforms.IsKnown(BuildPlatform))
         {
-            throw new InvalidOperationException("配置 buildPlatform 必须是 ios、android、taptap 或 tiktok。");
+            throw new InvalidOperationException("配置 buildPlatform 必须是 ios、android、taptap、tiktok 或 steam。");
         }
 
         if (!RepositoryTypes.IsKnown(RepositoryType))
@@ -357,9 +366,9 @@ internal sealed partial class BuildConfig
             }
         }
 
-        if (!SyncBundleVersionFromUnity && string.IsNullOrWhiteSpace(BundleVersion))
+        if (!SyncBundleVersionFromUnity && string.IsNullOrWhiteSpace(BundleVersion) && string.IsNullOrWhiteSpace(BuildProfile))
         {
-            throw new InvalidOperationException("syncBundleVersionFromUnity=false 时必须配置 bundleVersion。");
+            throw new InvalidOperationException("syncBundleVersionFromUnity=false 时必须配置 bundleVersion（使用 Build Profile 时可留空）。");
         }
 
         if (AutoIncrementBuildNumber && !string.IsNullOrWhiteSpace(BuildNumber))
@@ -390,11 +399,16 @@ internal sealed partial class BuildConfig
         {
             ValidateTiktok();
         }
+        else if (IsSteam)
+        {
+            ValidateSteam();
+        }
         else if (string.Equals(UnityBuildMethod, DefaultUnityBuildMethods.Android, StringComparison.Ordinal) ||
                  string.Equals(UnityBuildMethod, DefaultUnityBuildMethods.Taptap, StringComparison.Ordinal) ||
-                 string.Equals(UnityBuildMethod, DefaultUnityBuildMethods.Tiktok, StringComparison.Ordinal))
+                 string.Equals(UnityBuildMethod, DefaultUnityBuildMethods.Tiktok, StringComparison.Ordinal) ||
+                 string.Equals(UnityBuildMethod, DefaultUnityBuildMethods.Steam, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("buildPlatform=ios 时 unityBuildMethod 不能使用 AndroidBuilder、TapTapBuilder 或 TiktokBuilder。");
+            throw new InvalidOperationException("buildPlatform=ios 时 unityBuildMethod 不能使用 AndroidBuilder、TapTapBuilder、TiktokBuilder 或 SteamBuilder。");
         }
     }
 
@@ -402,6 +416,7 @@ internal sealed partial class BuildConfig
     public bool IsAndroid => string.Equals(BuildPlatform, BuildPlatforms.Android, StringComparison.OrdinalIgnoreCase);
     public bool IsTaptap => string.Equals(BuildPlatform, BuildPlatforms.Taptap, StringComparison.OrdinalIgnoreCase);
     public bool IsTiktok => string.Equals(BuildPlatform, BuildPlatforms.Tiktok, StringComparison.OrdinalIgnoreCase);
+    public bool IsSteam => string.Equals(BuildPlatform, BuildPlatforms.Steam, StringComparison.OrdinalIgnoreCase);
 
     internal void EnsureValid()
     {

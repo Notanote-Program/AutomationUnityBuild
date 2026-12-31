@@ -186,6 +186,7 @@ public sealed class BuildJobRecord
     public string Source { get; set; } = BuildSources.Web;
     public string Status { get; set; } = BuildStatuses.Queued;
     public string BuildPlatform { get; set; } = BuildPlatforms.Ios;
+    public string BuildProfile { get; set; } = "";
     public string Branch { get; set; } = "";
     public string BuildNumber { get; set; } = "";
     public bool DryRun { get; set; }
@@ -384,7 +385,24 @@ public sealed record BuildConfigFileRequest(
     string? TaptapClientId = null,
     string? TaptapServerSecret = null,
     string? TaptapApiEndpoint = null,
-    bool TaptapUploadEnabled = false);
+    bool TaptapUploadEnabled = false,
+    string? SteamOutputDirectory = null,
+    string? SteamExecutablePath = null,
+    bool SteamUploadEnabled = false,
+    string? SteamCmdPath = null,
+    string? SteamAppId = null,
+    string? SteamDepotId = null,
+    string? SteamUsername = null,
+    string? SteamPassword = null,
+    string? SteamBuildDescription = null,
+    string? SteamBranch = null,
+    bool SteamPreview = false);
+
+public sealed record BuildProfileScanRequest(
+    string ProjectId,
+    string? ConfigId = null,
+    string? ProjectDirectoryName = null,
+    string? UnityProjectRelativePath = null);
 
 public sealed record StartBuildRequest(
     string ProjectId,
@@ -398,7 +416,8 @@ public sealed record StartBuildRequest(
     bool AllowNonMac = false,
     string? ClientRequestId = null,
     string? Notes = null,
-    string[]? NotifyEmails = null);
+    string[]? NotifyEmails = null,
+    string? BuildProfile = null);
 
 public sealed class EmailSettingsRecord
 {
@@ -509,13 +528,15 @@ public static class BuildPlatforms
     public const string Android = "android";
     public const string Taptap = "taptap";
     public const string Tiktok = "tiktok";
+    public const string Steam = "steam";
 
     public static bool IsKnown(string value)
     {
         return string.Equals(value, Ios, StringComparison.OrdinalIgnoreCase) ||
                string.Equals(value, Android, StringComparison.OrdinalIgnoreCase) ||
                string.Equals(value, Taptap, StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(value, Tiktok, StringComparison.OrdinalIgnoreCase);
+               string.Equals(value, Tiktok, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, Steam, StringComparison.OrdinalIgnoreCase);
     }
 
     public static string Normalize(string? value)
@@ -544,4 +565,5 @@ public static class DefaultUnityBuildMethods
     public const string Android = "BuildAutomation.AndroidBuilder.Build";
     public const string Taptap = "BuildAutomation.TapTapBuilder.Build";
     public const string Tiktok = "BuildAutomation.TiktokBuilder.Build";
+    public const string Steam = "BuildAutomation.SteamBuilder.Build";
 }

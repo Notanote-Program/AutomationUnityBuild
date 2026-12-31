@@ -243,6 +243,9 @@ internal static class SensitiveText
     private static readonly Regex UnitySecretArgRegex = new(
         @"(?<key>-(customAndroidKeystorePass|customAndroidKeyaliasPass)\s+)(?<value>(""[^""]*"")|[^\s]+)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex SteamLoginArgsRegex = new(
+        @"(?<prefix>\+login\s+\S+\s+)(?<value>(""[^""]*"")|[^\s]+)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public static string Redact(string value)
     {
@@ -257,6 +260,7 @@ internal static class SensitiveText
         redacted = BearerTokenRegex.Replace(redacted, "${prefix}***");
         redacted = KeyValueSecretRegex.Replace(redacted, "${key}***");
         redacted = UnitySecretArgRegex.Replace(redacted, "${key}***");
+        redacted = SteamLoginArgsRegex.Replace(redacted, "${prefix}***");
         return redacted;
     }
 }

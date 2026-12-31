@@ -100,6 +100,12 @@ internal sealed class EnvironmentDoctor(BuildRunContext context)
             _logger.Info("TapTap 打包不需要 Xcode。");
             _logger.Info($"TapTap 上传: {(_config.TaptapUploadEnabled ? $"启用 appId={_config.TaptapAppId}" : "关闭")}");
         }
+
+        if (_config.IsSteam)
+        {
+            _logger.Info("Steam 打包不需要 Xcode。");
+            _logger.Info($"Steam 上传: {(_config.SteamUploadEnabled ? $"启用 appId={_config.SteamAppId}, depotId={_config.SteamDepotId}" : "关闭")}");
+        }
     }
 
     private async Task CheckPlasticClientAsync()

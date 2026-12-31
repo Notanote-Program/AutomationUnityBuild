@@ -14,6 +14,11 @@ internal static class PlatformBuildPipelineFactory
             return new TiktokBuildPipeline(context, stepRunner);
         }
 
+        if (context.Config.IsSteam)
+        {
+            return new SteamBuildPipeline(context, stepRunner);
+        }
+
         return context.Config.IsAndroid
             ? new AndroidBuildPipeline(context, stepRunner)
             : new IosBuildPipeline(context, stepRunner);

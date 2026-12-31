@@ -2,6 +2,7 @@
 
 internal sealed class UnityProjectValidator(BuildRunContext context)
 {
+    private BuildConfig _config => context.Config;
     private BuildPaths _paths => context.Paths;
     private BuildLogger _logger => context.Logger;
 
@@ -27,6 +28,20 @@ internal sealed class UnityProjectValidator(BuildRunContext context)
         }
 
         _logger.Info($"Unity 工程目录校验通过: {_paths.UnityProjectRoot}");
+        if (!string.IsNullOrWhiteSpace(_config.BuildProfile))
+        {
+            string? profileError = BuildProfileScanner.ValidateProfileForPlatform(
+                _paths.UnityProjectRoot,
+                _config.BuildProfile,
+                _config.BuildPlatform);
+            if (profileError is not null)
+            {
+                throw new InvalidOperationException(profileError);
+            }
+
+            _logger.Info($"Build Profile 校验通过: {_config.BuildProfile}");
+        }
+
         if (!Directory.Exists(Path.Combine(_paths.UnityProjectRoot, "Library")))
         {
             _logger.Warn("Unity 工程没有 Library 目录，说明这是 Git 新拉下来的干净工程。Unity 命令行会自动导入资源，不需要手动打开；第一次会比较慢。");

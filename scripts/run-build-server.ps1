@@ -13,4 +13,4 @@ if ($AutomationDll) { $env:BUILD_SERVER_AUTOMATION_DLL = $AutomationDll }
 if ($AutomationExe) { $env:BUILD_SERVER_AUTOMATION_EXE = $AutomationExe }
 $env:ASPNETCORE_URLS = $Url
 
-dotnet run --project $project
+dotnet run --no-launch-profile --project $project

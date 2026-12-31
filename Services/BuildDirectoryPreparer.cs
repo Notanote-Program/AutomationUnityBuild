@@ -36,6 +36,13 @@ internal sealed class BuildDirectoryPreparer(BuildRunContext context)
             return;
         }
 
+        if (_config.IsSteam)
+        {
+            EnsureDirectoryExists(_paths.SteamOutputDirectory, "Steam 输出目录");
+            EnsureParentDirectoryExists(_paths.SteamExecutablePath, "Steam 可执行文件父目录");
+            return;
+        }
+
         EnsureParentDirectoryExists(_paths.ArchivePath, "Xcode archive 父目录");
         if (_config.GenerateExportOptionsPlist)
         {

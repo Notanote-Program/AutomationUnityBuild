@@ -241,4 +241,59 @@ internal static class SampleFiles
           "environment": {}
         }
         """;
+
+    public const string BuildSteamConfigJson =
+        """
+        {
+          "configName": "steam-release",
+          "buildPlatform": "steam",
+          "repositoryUrl": "git@github.com:your-org/your-unity-game.git",
+          "allowedRepositoryUrls": [
+            "git@github.com:your-org/your-unity-game.git"
+          ],
+          "branch": "main",
+          "workspaceRoot": "~/UnityBuildWorkspace",
+          "allowedWorkspaceRoots": [
+            "~/UnityBuildWorkspace"
+          ],
+          "projectDirectoryName": "YourUnityGame",
+          "unityProjectRelativePath": ".",
+
+          "unityVersion": "6000.0.0f1",
+          "unityExecutablePath": "",
+          "unityBuildMethod": "BuildAutomation.SteamBuilder.Build",
+          "buildProfile": "",
+
+          "artifactsRoot": "~/UnityBuildArtifacts/YourUnityGame-Steam",
+          "allowedArtifactsRoots": [
+            "~/UnityBuildArtifacts/YourUnityGame-Steam"
+          ],
+          "logsDirectory": "",
+
+          "bundleIdentifier": "com.company.game",
+          "productName": "Your Game",
+          "bundleVersion": "1.0.0",
+          "syncBundleVersionFromUnity": true,
+          "buildNumber": "1",
+          "autoIncrementBuildNumber": true,
+
+          "steamOutputDirectory": "",
+          "steamExecutablePath": "",
+          "steamUploadEnabled": false,
+          "steamCmdPath": "",
+          "steamAppId": "",
+          "steamDepotId": "",
+          "steamUsername": "",
+          "steamPassword": "",
+          "steamBuildDescription": "",
+          "steamBranch": "",
+          "steamPreview": false,
+
+          "resetRepository": true,
+          "preserveUnityLibraryOnReset": true,
+          "saveConfigSnapshot": true,
+
+          "environment": {}
+        }
+        """;
 }
