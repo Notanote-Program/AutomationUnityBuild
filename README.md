@@ -90,6 +90,7 @@ AutomationUnityBuildIOS 是一套为 Unity 移动端项目打造的端到端自�
 | **Google Play 发布** | 使用 Service Account 调用 Google Play Publishing API，支持 track、release status 和灰度比例 | [Google Play](docs/usage.md#google-play-上传) |
 | **TapTap APK** | Android APK 构建（支持 Build Profile / Keystore），可选通过 TapTap 开发者平台 API 自动上传，独立 `Modules/Taptap/` 模块 | [TapTap 打包](docs/usage.md#taptap-apk-打包) |
 | **TikTok 小游戏** | WebGL 构建后通过 TikTok 开放平台 API 自动上传，独立 `Modules/Tiktok/` 模块 | [TikTok 打包](docs/usage.md#tiktok-小游戏打包) |
+| **Steam 打包与上传** | Windows 64 位 Steam 构建；自动下载缓存 `steamcmd`；首次 Steam Guard 登录支持 WebUI 两步验证与 CLI `steam-login`，之后自动上传复用缓存令牌 | [Steam 首次登录](#steam-首次登录steam-guard) |
 | **BuildServer 网页平台** | 登录、项目/配置管理、任务队列、实时日志、产物下载、用户权限、审计日志、邮件通知、存储管理 | [BuildServer](docs/build-server.md) |
 | **DesktopApp 桌面客户端** | Avalonia UI 11 原生 Windows 桌面应用，全功能离线配置管理、打包执行、产物浏览、模板管理、服务器同步 | [桌面客户端](docs/usage.md#桌面客户端) |
 | **MCP / Agent 入口** | 提供 `list_projects`、`start_build`、`get_build_status`、`tail_build_log` 等工具 | [MCP/Agent](docs/build-server.md#mcpagent) |
@@ -172,6 +173,49 @@ codesign --force --deep --sign - ./AutomationUnityBuildIOS
 | **DesktopApp 桌面模式** | Windows 原生桌面客户端，离线配置管理、打包执行、模板管理和服务器同步 | `DesktopApp.exe` |
 | **MCP/Agent 模式** | 让 AI Agent 通过受控工具提交 dry-run、查询状态和读取日志 | `POST /mcp` |
 | **LinuxGateway 多节点模式** | 多台 Mac/Windows 打包机接入一个公网调度入口，支持直连和反向穿透 | `http://127.0.0.1:5090` |
+
+---
+
+## Steam 首次登录（Steam Guard）
+
+Steam 上传依赖 `steamcmd` 的登录令牌。AUB 会自动从 Valve 官方 CDN 下载并缓存 `steamcmd`（无需手工安装，`steamCmdPath` 留空即可）；但**每台构建机首次登录**时，Steam 会要求 Steam Guard 验证：邮箱验证码、手机令牌码，或在手机 Steam App 中确认登录。
+
+完成一次登录后，登录令牌保存在本机 `steamcmd/config/config.vdf`，后续自动上传会直接复用登录令牌，不再需要密码或验证码。
+
+### WebUI 首次登录（发送验证码 → 填码 → 手机确认）
+
+1. 打开 BuildServer 网页后台，进入配置编辑页，在「Steam 上传（steamcmd）」区块填写 **Steam 账号** 和 **Steam 密码**（SteamCmd 路径可留空，自动下载并缓存）。
+2. 点击区块下方的 **「发送验证码」**，后台会执行 `steamcmd +login <账号> <密码>` 触发 Steam Guard：
+   - **邮箱验证码账号**：Steam 会向该账号邮箱发送验证码；
+   - **手机令牌账号**：在输入框填写 Steam 手机令牌码；
+   - **手机 App 确认账号**：页面会提示「请在 Steam 手机 App 中确认登录」，在手机上确认后页面会自动轮询到成功状态。
+3. 在 **Steam Guard 验证码** 输入框填入验证码，点击 **「提交验证码」**。页面提示「Steam 登录成功」即完成，登录令牌已缓存到本机 `steamcmd`。
+4. 再正常保存配置即可。首次建议同时勾选 `Preview（只验证不上传）` 先跑一遍构建，验证账号和权限。
+
+> 首次点「发送验证码」会自动下载并初始化 `steamcmd`，可能需要等待数十秒；登录会话 5 分钟内有效，超时后重新点击「发送验证码」即可。密码仅通过环境变量传给登录子进程，不会出现在命令行和日志中。
+
+### CLI：`steam-login` 交互登录
+
+在构建机终端执行（与 WebUI 使用同一 `steamcmd` 路径与缓存目录）：
+
+```bash
+# 指定 Steam 配置文件；不指定 --config 时会进入配置选择列表
+./AutomationUnityBuildIOS steam-login --config build-steam.json
+```
+
+1. 命令会复用已缓存的 `steamcmd`（未安装时自动从 Valve 官方 CDN 下载并初始化），然后启动 `steamcmd +login <账号> <密码>`。
+2. 终端提示 `Steam Guard code:` 时输入邮箱验证码/手机令牌码并回车；手机 App 确认账号按终端提示在手机上确认。
+3. 出现「Steam 登录成功，登录令牌已缓存。」即完成，之后 `run` 和 WebUI 自动上传无需再输入验证码。
+
+### 自动上传与注意事项
+
+- 自动上传命令使用缓存令牌：`steamcmd +@NoPromptForPassword 1 +@ShutdownOnFailedCommand 1 +login <账号> +run_app_build <vdf> +quit`，**不再携带密码**；没有缓存令牌时会快速失败并提示先完成首次登录。
+- 首次登录与自动上传必须使用**同一个系统用户**和**同一个 `steamcmd` 路径**。`steamCmdPath` 留空时默认缓存目录为：
+  - Windows：`%LOCALAPPDATA%\AutomationUnityBuildIOS\tools\steamcmd`
+  - Linux / macOS：`~/.local/share/AutomationUnityBuildIOS/tools/steamcmd`
+- 更换构建机、删除 `steamcmd` 缓存目录或清除凭据后，需要重新做一次首次登录。
+- 自动上传报未登录或找不到缓存令牌时，先按上面的 WebUI 步骤或 `steam-login` 完成首次登录。
+- Steam 相关配置字段和 `build-steam.json` 示例见 [docs/usage.md](docs/usage.md#steam-打包)。
 
 ---
 
