@@ -112,6 +112,10 @@ public static class ApiRoutes
 
         app.MapGet("/api/automation-tool", GetAutomationToolAsync);
         app.MapPut("/api/automation-tool", UpdateAutomationToolAsync);
+
+        app.MapPost("/api/steam-login/start", SteamLoginStartAsync);
+        app.MapPost("/api/steam-login/submit", SteamLoginSubmitAsync);
+        app.MapPost("/api/steam-login/status", SteamLoginStatusAsync);
     }
 
     private static async Task<IResult> DashboardAsync(HttpContext context, AuthService auth, JsonDatabase database, BuildServerOptions options)
@@ -3795,6 +3799,61 @@ public static class ApiRoutes
         bool underAllowedRoot = options.AllowedArtifactsRoots.Count == 0 ||
                                 options.AllowedArtifactsRoots.Any(root => BuildServerPathSafety.IsSafeSameOrChild(path, root));
         return underJobRoot && underAllowedRoot;
+    }
+
+    private static async Task<IResult> SteamLoginStartAsync(
+        SteamLoginStartRequest request,
+        HttpContext context,
+        AuthService auth,
+        SteamLoginService steamLoginService)
+    {
+        CurrentUser? user = await auth.GetUserAsync(context);
+        if (user is null) return Results.Unauthorized();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
+
+        try
+        {
+            SteamLoginResult result = await steamLoginService.StartAsync(request.Username, request.Password, request.SteamCmdPath);
+            return Results.Ok(result);
+        }
+        catch (Exception ex) when (IsClientInputError(ex))
+        {
+            return ApiDiagnostics.ClientError(context, ex);
+        }
+    }
+
+    private static async Task<IResult> SteamLoginSubmitAsync(
+        SteamLoginSubmitRequest request,
+        HttpContext context,
+        AuthService auth,
+        SteamLoginService steamLoginService)
+    {
+        CurrentUser? user = await auth.GetUserAsync(context);
+        if (user is null) return Results.Unauthorized();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
+
+        try
+        {
+            SteamLoginResult result = await steamLoginService.SubmitCodeAsync(request.SessionId, request.Code);
+            return Results.Ok(result);
+        }
+        catch (Exception ex) when (IsClientInputError(ex))
+        {
+            return ApiDiagnostics.ClientError(context, ex);
+        }
+    }
+
+    private static async Task<IResult> SteamLoginStatusAsync(
+        SteamLoginStatusRequest request,
+        HttpContext context,
+        AuthService auth,
+        SteamLoginService steamLoginService)
+    {
+        CurrentUser? user = await auth.GetUserAsync(context);
+        if (user is null) return Results.Unauthorized();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
+
+        return Results.Ok(steamLoginService.GetStatus(request.SessionId));
     }
 
     private static bool CanAccessProject(CurrentUser user, string projectId)

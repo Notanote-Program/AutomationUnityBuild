@@ -16,6 +16,7 @@
     <Compile Include="..\Configuration\PlasticRepositorySpec.cs" Link="Shared\PlasticRepositorySpec.cs" />
     <Compile Include="..\Configuration\BuildProfileScanner.cs" Link="Shared\BuildProfileScanner.cs" />
     <Compile Include="..\Services\PlasticClientLocator.cs" Link="Shared\PlasticClientLocator.cs" />
+    <Compile Include="..\Modules\Steam\SteamLoginProtocol.cs" Link="Shared\SteamLoginProtocol.cs" />
   </ItemGroup>
 
 </Project>

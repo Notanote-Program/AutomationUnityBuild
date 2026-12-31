@@ -31,12 +31,7 @@ internal sealed class SteamUploadService(BuildRunContext context)
             throw new FileNotFoundException($"Steam 上传前找不到可执行文件: {executablePath}");
         }
 
-        string steamCmd = ResolveSteamCmd();
-        if (_options.DryRun && string.IsNullOrWhiteSpace(steamCmd))
-        {
-            _logger.Warn("[dry-run] 未找到 steamcmd，可用 steamCmdPath 指定，或在 PATH 中提供 steamcmd / steamcmd.exe。");
-            steamCmd = OperatingSystem.IsWindows() ? "steamcmd.exe" : "steamcmd";
-        }
+        string steamCmd = await ResolveSteamCmdAsync();
 
         string buildOutputDirectory = Path.Combine(_paths.ArtifactsRunRoot, "SteamBuildOutput");
         string appBuildVdfPath = Path.Combine(_paths.LogsDirectory, "steam-app-build.vdf");
@@ -59,13 +54,24 @@ internal sealed class SteamUploadService(BuildRunContext context)
         _logger.Info($"Steam depot build VDF: {depotBuildVdfPath}");
 
         string workingDirectory = Path.GetDirectoryName(steamCmd) ?? "";
-        List<string> args = ["+login", _config.SteamUsername, _config.SteamPassword, "+run_app_build", appBuildVdfPath, "+quit"];
+        // 登录令牌由首次 steam-login 保存在 steamcmd/config/config.vdf；上传只带账号复用令牌，
+        // 否则每次带密码登录会重新签发 Steam Guard 令牌并再次要求验证码。
+        List<string> args = ["+@NoPromptForPassword", "1", "+@ShutdownOnFailedCommand", "1", "+login", _config.SteamUsername, "+run_app_build", appBuildVdfPath, "+quit"];
 
-        await _processRunner.RunAsync(
-            steamCmd,
-            args,
-            string.IsNullOrWhiteSpace(workingDirectory) ? null : workingDirectory,
-            Path.Combine(_paths.LogsDirectory, "steamcmd.log"));
+        try
+        {
+            await _processRunner.RunAsync(
+                steamCmd,
+                args,
+                string.IsNullOrWhiteSpace(workingDirectory) ? null : workingDirectory,
+                Path.Combine(_paths.LogsDirectory, "steamcmd.log"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new InvalidOperationException(
+                $"{ex.Message}{Environment.NewLine}如果本机尚未完成 Steam 首次登录（没有缓存的登录令牌），请先执行 `steam-login --config <配置文件>`，或在 WebUI 的 Steam 上传区块点击“发送验证码”完成一次 Steam Guard 登录。",
+                ex);
+        }
 
         _logger.Info("Steam 上传命令执行完成。请到 Steamworks 后台确认构建版本。");
     }
@@ -123,61 +129,13 @@ internal sealed class SteamUploadService(BuildRunContext context)
         return $"{product} {_config.BundleVersion} (build {_config.BuildNumber})";
     }
 
-    private string ResolveSteamCmd()
+    private async Task<string> ResolveSteamCmdAsync()
     {
-        if (!string.IsNullOrWhiteSpace(_config.SteamCmdPath))
-        {
-            string configured = _config.ResolveConfiguredPath(_config.SteamCmdPath);
-            if (File.Exists(configured))
-            {
-                return configured;
-            }
-
-            if (_options.DryRun)
-            {
-                _logger.Warn($"[dry-run] configured steamCmdPath 不存在: {configured}");
-                return configured;
-            }
-
-            throw new FileNotFoundException($"steamCmdPath 指定的 steamcmd 不存在: {configured}");
-        }
-
-        string[] candidateNames = OperatingSystem.IsWindows()
-            ? ["steamcmd.exe", "steamcmd"]
-            : ["steamcmd", "steamcmd.sh"];
-        string? pathVariable = Environment.GetEnvironmentVariable("PATH");
-        if (!string.IsNullOrWhiteSpace(pathVariable))
-        {
-            foreach (string directory in pathVariable.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-            {
-                foreach (string name in candidateNames)
-                {
-                    string candidate = Path.Combine(directory.Trim().Trim('"'), name);
-                    if (File.Exists(candidate))
-                    {
-                        return candidate;
-                    }
-                }
-            }
-        }
-
-        if (OperatingSystem.IsWindows())
-        {
-            string[] defaults = [@"C:\steamcmd\steamcmd.exe", @"C:\Program Files (x86)\Steam\steamcmd.exe"];
-            string? found = defaults.FirstOrDefault(File.Exists);
-            if (found is not null)
-            {
-                return found;
-            }
-        }
-
-        if (_options.DryRun)
-        {
-            return "";
-        }
-
-        throw new FileNotFoundException(
-            "找不到 steamcmd。请在配置里填写 steamCmdPath，或把 steamcmd 加入 PATH（Windows 例如 C:\\steamcmd\\steamcmd.exe）。");
+        string configured = string.IsNullOrWhiteSpace(_config.SteamCmdPath)
+            ? ""
+            : _config.ResolveConfiguredPath(_config.SteamCmdPath);
+        var locator = new SteamCmdLocator(_logger, _processRunner, _options.DryRun, _paths.LogsDirectory);
+        return await locator.ResolveAsync(configured);
     }
 
     private static string Escape(string value)

@@ -404,6 +404,17 @@ public sealed record BuildProfileScanRequest(
     string? ProjectDirectoryName = null,
     string? UnityProjectRelativePath = null);
 
+public sealed record SteamLoginStartRequest(
+    string? Username,
+    string? Password,
+    string? SteamCmdPath);
+
+public sealed record SteamLoginSubmitRequest(
+    string? SessionId,
+    string? Code);
+
+public sealed record SteamLoginStatusRequest(string? SessionId);
+
 public sealed record StartBuildRequest(
     string ProjectId,
     string ConfigId,

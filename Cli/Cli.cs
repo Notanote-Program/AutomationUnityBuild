@@ -43,6 +43,7 @@ internal static class Cli
                 "init-config" => InitConfig(options),
                 "edit-config" => EditConfig(options),
                 "list-configs" => ListConfigs(),
+                "steam-login" => await SteamLoginCommand.RunAsync(options),
                 _ => UnknownCommand(command)
             };
         }
@@ -144,7 +145,7 @@ internal static class Cli
         return 0;
     }
 
-    private static string ResolveConfigPath(CliOptions options, string actionName)
+    internal static string ResolveConfigPath(CliOptions options, string actionName)
     {
         if (options.ConfigWasSpecified)
         {

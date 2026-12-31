@@ -4,7 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Unity 自动化打包平台</title>
-  <link rel="stylesheet" href="/styles.css?v=20261231-bp-lock-ios">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("aub-theme");
+        var dark = saved ? saved === "dark" : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) document.documentElement.setAttribute("data-theme", "dark");
+      } catch (err) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/styles.css?v=20270101-theme">
 </head>
 <body>
   <main id="app">
@@ -18,6 +27,7 @@
         <button id="loginBtn" type="submit">登录</button>
         <p id="loginError" class="form-error hidden"></p>
         <p class="hint">首次启动默认账号 admin；生产环境请设置 BUILD_SERVER_ADMIN_PASSWORD，未设置时会生成随机密码。</p>
+        <button id="loginThemeToggleBtn" class="secondary login-theme-toggle" type="button" data-theme-toggle title="切换明暗主题">☾ 暗色</button>
       </form>
     </section>
 
@@ -67,6 +77,7 @@
           <div class="header-actions">
             <span id="gatewayAgentPill" class="live-status gateway-pill disconnected" title="Gateway 连接状态">Gateway 未连接</span>
             <span id="eventStatus" class="live-status">实时连接初始化中</span>
+            <button id="themeToggleBtn" class="secondary theme-toggle" type="button" data-theme-toggle title="切换明暗主题">☾ 暗色</button>
             <button id="refreshBtn">刷新</button>
           </div>
         </header>
@@ -308,7 +319,8 @@
                       <label>APK 输出路径<input id="configApkOutputPath" placeholder="留空自动生成"></label>
                       <label>AAB 输出路径<input id="configAabOutputPath" placeholder="留空自动生成"></label>
                     </div>
-                    <div class="form-grid">
+                    <p id="configAndroidSdkProfileHint" class="muted small hidden" style="margin: 0 12px 10px;">已选择 Build Profile：Min SDK 和 Target SDK 由 Build Profile 决定，当前不可编辑；如需覆盖，请先取消选择 Build Profile。</p>
+                    <div id="androidSdkFields" class="form-grid">
                       <label>Min SDK<input id="configAndroidMinSdkVersion" placeholder="例如 23"></label>
                       <label>Target SDK<input id="configAndroidTargetSdkVersion" placeholder="例如 35"></label>
                     </div>
@@ -448,17 +460,33 @@
                         <input id="configSteamUploadEnabled" type="checkbox" title="勾选后打包完成自动上传到 Steam；不勾选则只在本地构建，不上传">
                         <span>Steam 上传（steamcmd）</span>
                       </span>
-                      <small>勾选上方复选框后，打包完成自动上传；配置项：App ID、Depot ID、steamcmd 路径与账号</small>
+                      <small>勾选上方复选框后，打包完成自动上传；配置项：App ID、Depot ID、steamcmd（留空自动下载）与账号</small>
                     </summary>
                     <div class="form-grid">
                       <label>Steam App ID<input id="configSteamAppId" placeholder="Steam 应用数字 ID"></label>
                       <label>Steam Depot ID<input id="configSteamDepotId" placeholder="Steam Depot 数字 ID"></label>
-                      <label>SteamCmd 路径<input id="configSteamCmdPath" placeholder="留空从 PATH 查找，如 C:\steamcmd\steamcmd.exe"></label>
+                      <label>SteamCmd 路径<input id="configSteamCmdPath" placeholder="留空自动下载并缓存，也可填已有路径"></label>
                       <label>Steam 账号<input id="configSteamUsername" placeholder="steamcmd 登录用户名"></label>
-                      <label>Steam 密码<input id="configSteamPassword" type="password" placeholder="steamcmd 登录密码"></label>
+                      <label>Steam 密码<input id="configSteamPassword" type="password" placeholder="steamcmd 登录密码（首次登录用）"></label>
                       <label>构建说明<input id="configSteamBuildDescription" placeholder="留空自动生成"></label>
                       <label>上线分支（SetLive）<input id="configSteamBranch" placeholder="留空不上线，例如 beta / default"></label>
                       <label><input id="configSteamPreview" type="checkbox"> Preview（只验证不上传）</label>
+                    </div>
+                    <div class="form-grid">
+                      <div class="span-2 hint">
+                        首次登录（Steam Guard 验证码）：新机器首次上传前需要先登录一次。点击「发送验证码」后，Steam 会向该账号邮箱发送验证码（手机令牌账号请输入手机令牌码，或在手机 Steam App 中确认）。
+                        成功后登录令牌会缓存在本机 steamcmd 的 config/config.vdf，之后自动上传直接复用登录令牌，不再需要密码或验证码。
+                      </div>
+                      <div class="span-2 form-actions">
+                        <button id="steamLoginStartBtn" class="secondary" type="button">发送验证码</button>
+                      </div>
+                      <div id="steamLoginCodeRow" class="span-2 hidden">
+                        <label>Steam Guard 验证码<input id="configSteamGuardCode" placeholder="邮箱验证码或手机令牌码" autocomplete="one-time-code"></label>
+                        <div class="form-actions">
+                          <button id="steamLoginSubmitBtn" class="secondary" type="button">提交验证码</button>
+                        </div>
+                      </div>
+                      <p id="steamLoginStatus" class="muted span-2"></p>
                     </div>
                   </details>
                 </div>
@@ -1393,6 +1421,6 @@
   </section>
 
   <script src="/runtime.js?v=20260820-sky-fresh"></script>
-  <script src="/app.js?v=20261231-bp-lock-ios"></script>
+  <script src="/app.js?v=20270101-bp-lock-android"></script>
 </body>
 </html>

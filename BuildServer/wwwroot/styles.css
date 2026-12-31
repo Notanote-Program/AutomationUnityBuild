@@ -1,7 +1,8 @@
 /* ============================================================
-   BuildServer 控制台 · 白色扁平主题（2026-08）
-   纯视觉层：DOM 结构与 class 名保持不变，app.js 零改动
+   BuildServer 控制台 · 扁平主题（2026-08，2027-01 增加暗色）
+   纯视觉层：DOM 结构与 class 名保持不变，app.js 仅挂主题切换
    规则：外圆内直、无渐变、无辉光、底色统一
+   主题：默认浅色；html[data-theme="dark"] 切换 GitHub Dark 风格暗色
    ============================================================ */
 
 :root {
@@ -10,19 +11,49 @@
   --panel: #ffffff;
   --panel-soft: #fafbfc;
   --text: #16324a;
+  --heading: #0c4a6e;
+  --text-label: #28536f;
+  --text-2: #4c5f76;
   --muted: #5f7089;
+  --subtle: #64809b;
+  --placeholder: #93a8bf;
   --line: #e4e6ea;
   --line-strong: #d3d6db;
+  --line-hover: #a8adb8;
   --primary: #0284c7;
   --primary-dark: #0369a1;
   --primary-soft: #e8f4fc;
+  --accent-text: #0284c7;
+  --secondary-bg: #e8f4fc;
+  --secondary-border: #bae6fd;
+  --secondary-text: #075985;
+  --secondary-hover: #d7eaf7;
+  --secondary-hover-border: #c3c6cc;
   --nav: #ffffff;
   --nav-2: #ffffff;
   --nav-text: #4c5f76;
   --nav-active: #0284c7;
   --ok: #16a34a;
+  --ok-bg: #f0fdf4;
+  --ok-border: #bbf7d0;
   --warn: #b45309;
+  --warn-bg: #fffbeb;
+  --warn-border: #fde68a;
   --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+  --dot-muted: #9ca3af;
+  --selection-bg: #bae6fd;
+  --selection-text: #0c4a6e;
+  --scroll-thumb: #c9cdd4;
+  --scroll-thumb-hover: #a8adb8;
+  --tooltip-bg: #1f2937;
+  --tooltip-text: #ffffff;
+  --backdrop: rgba(0, 0, 0, 0.4);
+  --focus-ring: rgba(2, 132, 199, 0.14);
+  --focus-ring-strong: rgba(2, 132, 199, 0.16);
+  --primary-ring: rgba(2, 132, 199, 0.25);
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 10px 32px rgba(0, 0, 0, 0.08);
@@ -39,10 +70,67 @@
   color: var(--text);
 }
 
+/* 暗色主题：参考 GitHub Dark / VS Code Dark+ 的深灰蓝配色，由 html[data-theme="dark"] 开启 */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1117;
+  --panel: #161b22;
+  --panel-soft: #1c2128;
+  --text: #e6edf3;
+  --heading: #f0f6fc;
+  --text-label: #c9d1d9;
+  --text-2: #b1bac4;
+  --muted: #8b949e;
+  --subtle: #8b949e;
+  --placeholder: #6e7681;
+  --line: #30363d;
+  --line-strong: #3d444d;
+  --line-hover: #545d68;
+  --primary: #1f6feb;
+  --primary-dark: #388bfd;
+  --primary-soft: rgba(56, 139, 253, 0.15);
+  --accent-text: #58a6ff;
+  --secondary-bg: rgba(56, 139, 253, 0.15);
+  --secondary-border: rgba(56, 139, 253, 0.4);
+  --secondary-text: #79c0ff;
+  --secondary-hover: rgba(56, 139, 253, 0.28);
+  --secondary-hover-border: rgba(56, 139, 253, 0.55);
+  --nav: #010409;
+  --nav-2: #010409;
+  --nav-text: #8b949e;
+  --nav-active: #58a6ff;
+  --ok: #3fb950;
+  --ok-bg: rgba(46, 160, 67, 0.15);
+  --ok-border: rgba(46, 160, 67, 0.4);
+  --warn: #d29922;
+  --warn-bg: rgba(187, 128, 9, 0.15);
+  --warn-border: rgba(187, 128, 9, 0.4);
+  --danger: #f85149;
+  --danger-hover: #da3633;
+  --danger-bg: rgba(248, 81, 73, 0.12);
+  --danger-border: rgba(248, 81, 73, 0.4);
+  --dot-muted: #6e7681;
+  --selection-bg: rgba(56, 139, 253, 0.35);
+  --selection-text: #f0f6fc;
+  --scroll-thumb: #3d444d;
+  --scroll-thumb-hover: #545d68;
+  --tooltip-bg: #2d333b;
+  --tooltip-text: #f0f6fc;
+  --backdrop: rgba(1, 4, 9, 0.7);
+  --focus-ring: rgba(56, 139, 253, 0.35);
+  --focus-ring-strong: rgba(56, 139, 253, 0.45);
+  --primary-ring: rgba(56, 139, 253, 0.45);
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 32px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
 * {
   box-sizing: border-box;
   scrollbar-width: thin;
-  scrollbar-color: #c9cdd4 transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
 /* ---------- 全局细节：滚动条 / 选区 ---------- */
@@ -57,21 +145,21 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c9cdd4;
+  background: var(--scroll-thumb);
   border-radius: 0;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8adb8;
+  background: var(--scroll-thumb-hover);
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::selection {
-  background: #bae6fd;
-  color: #0c4a6e;
+  background: var(--selection-bg);
+  color: var(--selection-text);
 }
 
 body {
@@ -142,19 +230,19 @@ button.is-busy::before {
 }
 
 button.secondary.is-busy::before {
-  border-color: rgba(2, 132, 199, 0.25);
-  border-top-color: #0284c7;
+  border-color: var(--primary-ring);
+  border-top-color: var(--primary);
 }
 
 button.secondary {
-  background: var(--primary-soft);
-  border-color: #bae6fd;
-  color: #075985;
+  background: var(--secondary-bg);
+  border-color: var(--secondary-border);
+  color: var(--secondary-text);
 }
 
 button.secondary:hover {
-  background: #d7eaf7;
-  border-color: #c3c6cc;
+  background: var(--secondary-hover);
+  border-color: var(--secondary-hover-border);
 }
 
 button.danger {
@@ -163,8 +251,8 @@ button.danger {
 }
 
 button.danger:hover {
-  background: #b91c1c;
-  border-color: #b91c1c;
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
 }
 
 .hidden {
@@ -194,13 +282,17 @@ button.danger:hover {
   font-size: 28px;
   font-weight: 800;
   letter-spacing: -0.02em;
-  color: #0c4a6e;
+  color: var(--heading);
 }
 
 .login-copy {
   margin: 0 0 22px;
   color: var(--muted);
   line-height: 1.65;
+}
+
+.login-theme-toggle {
+  margin-top: 12px;
 }
 
 /* ---------- 整体框架 + 白色侧边栏 ---------- */
@@ -233,7 +325,7 @@ button.danger:hover {
 
 .side-brand h2 {
   margin: 3px 0 0;
-  color: #0c4a6e;
+  color: var(--heading);
   font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.01em;
@@ -241,7 +333,7 @@ button.danger:hover {
 
 .eyebrow {
   margin: 0;
-  color: #0284c7;
+  color: var(--accent-text);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.09em;
@@ -257,7 +349,7 @@ button.danger:hover {
   padding: 7px 10px;
   text-align: left;
   background: transparent;
-  color: #4c5f76;
+  color: var(--nav-text);
   font-weight: 600;
   font-size: 13px;
   transition: background 0.15s var(--ease), color 0.15s var(--ease);
@@ -265,13 +357,13 @@ button.danger:hover {
 
 .sidebar button:hover {
   background: var(--primary-soft);
-  color: #075985;
+  color: var(--secondary-text);
 }
 
 .sidebar button.active {
-  border-color: #bae6fd;
+  border-color: var(--secondary-border);
   background: var(--primary-soft);
-  color: #075985;
+  color: var(--secondary-text);
   font-weight: 700;
   box-shadow: inset 3px 0 0 var(--nav-active);
 }
@@ -284,7 +376,7 @@ button.danger:hover {
 
 .side-group-label {
   margin: 12px 4px 3px;
-  color: #64809b;
+  color: var(--subtle);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -392,7 +484,7 @@ button.danger:hover {
   border-radius: 0;
   padding: 3px 12px;
   background: var(--panel-soft);
-  color: #4c5f76;
+  color: var(--text-2);
   font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
@@ -404,12 +496,12 @@ button.danger:hover {
   height: 8px;
   margin-right: 8px;
   border-radius: 0;
-  background: #64809b;
+  background: var(--subtle);
 }
 
 .live-status.ok {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
   color: var(--ok);
 }
 
@@ -418,8 +510,8 @@ button.danger:hover {
 }
 
 .live-status.warn {
-  border-color: #fde68a;
-  background: #fffbeb;
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
   color: var(--warn);
 }
 
@@ -428,16 +520,16 @@ button.danger:hover {
 }
 
 .gateway-pill.connected {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
   color: var(--ok);
 }
 .gateway-pill.connected::before {
   background: var(--ok);
 }
 .gateway-pill.connecting {
-  border-color: #fde68a;
-  background: #fffbeb;
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
   color: var(--warn);
 }
 .gateway-pill.connecting::before {
@@ -450,11 +542,11 @@ button.danger:hover {
   color: var(--muted);
 }
 .gateway-pill.disconnected::before {
-  background: #9ca3af;
+  background: var(--dot-muted);
 }
 .gateway-pill.failed {
-  border-color: #fecaca;
-  background: #fef2f2;
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
   color: var(--danger);
 }
 .gateway-pill.failed::before {
@@ -469,9 +561,9 @@ button.danger:hover {
 }
 
 .gateway-status-error {
-  border: 1px solid #fecaca;
+  border: 1px solid var(--danger-border);
   border-radius: 0;
-  background: #fef2f2;
+  background: var(--danger-bg);
   color: var(--danger);
   margin: 0 0 16px;
   padding: 10px 12px;
@@ -486,7 +578,7 @@ h2,
 h3 {
   margin-top: 0;
   letter-spacing: -0.02em;
-  color: #0c4a6e;
+  color: var(--heading);
 }
 
 h1 {
@@ -554,7 +646,7 @@ h3 {
 .identity-stats strong {
   display: block;
   margin-top: 5px;
-  color: #0c4a6e;
+  color: var(--heading);
   font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.01em;
@@ -584,7 +676,7 @@ h3 {
 
 .data-table th {
   background: var(--panel-soft);
-  color: #64809b;
+  color: var(--subtle);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -692,7 +784,7 @@ h3 {
 }
 
 .protect-note {
-  background: #fffbeb;
+  background: var(--warn-bg);
   color: var(--warn);
 }
 
@@ -730,7 +822,7 @@ h3 {
 .user-list-item:focus-visible {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16), inset 3px 0 0 var(--primary);
+  box-shadow: 0 0 0 3px var(--focus-ring-strong), inset 3px 0 0 var(--primary);
 }
 
 .user-list-main {
@@ -1077,7 +1169,7 @@ h3 {
 }
 
 .metrics strong {
-  color: #0c4a6e;
+  color: var(--heading);
   font-size: 27px;
   line-height: 1;
   font-weight: 800;
@@ -1102,7 +1194,7 @@ label {
   flex-direction: column;
   gap: 4px;
   margin-bottom: 10px;
-  color: #28536f;
+  color: var(--text-label);
   font-weight: 650;
   font-size: 13px;
   line-height: 1.45;
@@ -1135,7 +1227,7 @@ label {
 }
 
 .field-help-button:hover {
-  background: #d7eaf7;
+  background: var(--secondary-hover);
 }
 
 .field-help-tooltip {
@@ -1143,8 +1235,8 @@ label {
   z-index: 3000;
   max-width: 320px;
   padding: 8px 10px;
-  background: #1f2937;
-  color: #fff;
+  background: var(--tooltip-bg);
+  color: var(--tooltip-text);
   font-size: 12px;
   font-weight: 400;
   line-height: 1.55;
@@ -1177,12 +1269,12 @@ textarea {
 input:hover:not(:disabled),
 select:hover:not(:disabled),
 textarea:hover:not(:disabled) {
-  border-color: #a8adb8;
+  border-color: var(--line-hover);
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #93a8bf;
+  color: var(--placeholder);
 }
 
 textarea {
@@ -1194,7 +1286,7 @@ select:focus,
 textarea:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 label:has(> input[type="checkbox"]) {
@@ -1214,7 +1306,7 @@ input[type="checkbox"] {
 
 input:disabled {
   background: var(--panel-soft);
-  color: #93a8bf;
+  color: var(--placeholder);
 }
 
 #appInfoSection.profile-locked .form-grid {
@@ -1225,13 +1317,21 @@ input:disabled {
   cursor: not-allowed;
 }
 
+#androidSdkFields.profile-locked {
+  opacity: 0.65;
+}
+
+#androidSdkFields.profile-locked label {
+  cursor: not-allowed;
+}
+
 .form-error {
   margin: 10px 0 0;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--danger-border);
   border-left: 4px solid var(--danger);
   border-radius: 0;
   padding: 9px 12px;
-  background: #fef2f2;
+  background: var(--danger-bg);
   color: var(--danger);
   font-size: 13px;
   line-height: 1.6;
@@ -1251,7 +1351,7 @@ input:disabled {
   gap: 8px;
   min-height: 34px;
   margin: 0;
-  color: #4c5f76;
+  color: var(--text-2);
   font-weight: 600;
 }
 
@@ -1320,7 +1420,7 @@ input:disabled {
 }
 
 .config-mode-option:hover {
-  border-color: #a8adb8;
+  border-color: var(--line-hover);
   background: var(--panel-soft);
 }
 
@@ -1543,8 +1643,8 @@ input:disabled {
 }
 
 .toast.error {
-  border-color: #fecaca;
-  background: #fef2f2;
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
   color: var(--danger);
 }
 
@@ -1555,7 +1655,7 @@ input:disabled {
   border: 1px solid var(--line-strong);
   border-radius: 0;
   padding: 2px 9px;
-  color: #4c5f76;
+  color: var(--text-2);
   background: var(--panel-soft);
   font-size: 12px;
   font-weight: 750;
@@ -1565,27 +1665,27 @@ input:disabled {
 .status.Succeeded,
 .status.Idle {
   color: var(--ok);
-  background: #f0fdf4;
-  border-color: #bbf7d0;
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
 }
 
 .status.Failed,
 .status.Offline,
 .status.Disabled {
   color: var(--danger);
-  background: #fef2f2;
-  border-color: #fecaca;
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
 }
 
 .status.Running,
 .status.Queued {
   color: var(--warn);
-  background: #fffbeb;
-  border-color: #fde68a;
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
 }
 
 .status.Canceled {
-  color: #4c5f76;
+  color: var(--text-2);
   background: var(--panel-soft);
   border-color: var(--line-strong);
 }
@@ -1603,7 +1703,7 @@ input:disabled {
 
 .platform.android {
   color: var(--ok);
-  background: #f0fdf4;
+  background: var(--ok-bg);
 }
 
 .nested-section {
@@ -1639,7 +1739,7 @@ input:disabled {
 .help-grid ol {
   margin: 0;
   padding-left: 20px;
-  color: #4c5f76;
+  color: var(--text-2);
   line-height: 1.65;
 }
 
@@ -1711,7 +1811,7 @@ pre {
   display: grid;
   place-items: center;
   padding: 22px;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--backdrop);
 }
 
 .modal {
@@ -1741,7 +1841,7 @@ pre {
 .confirm-body {
   display: grid;
   gap: 8px;
-  color: #28536f;
+  color: var(--text-label);
   line-height: 1.65;
 }
 
@@ -1772,14 +1872,14 @@ pre {
 }
 
 .danger-zone {
-  border-color: #fecaca;
-  background: #fef2f2;
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
 }
 
 .field-help-body {
   display: grid;
   gap: 14px;
-  color: #28536f;
+  color: var(--text-label);
   line-height: 1.7;
 }
 
@@ -1867,7 +1967,7 @@ pre {
 }
 
 .download-link:hover {
-  background: #d7eaf7;
+  background: var(--secondary-hover);
 }
 
 .modal pre {
@@ -2002,10 +2102,10 @@ pre {
   display: block;
   padding: 12px 14px;
   margin: 4px 0;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--danger-border);
   border-left: 4px solid var(--danger);
   border-radius: 0;
-  background: #fef2f2;
+  background: var(--danger-bg);
   color: var(--danger);
   font-size: 13px;
   line-height: 1.6;
@@ -2050,14 +2150,14 @@ pre {
   font-weight: 600;
 }
 .cli-badge-ok {
-  background: #f0fdf4;
+  background: var(--ok-bg);
   color: var(--ok);
-  border: 1px solid #bbf7d0;
+  border: 1px solid var(--ok-border);
 }
 .cli-badge-error {
-  background: #fef2f2;
+  background: var(--danger-bg);
   color: var(--danger);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--danger-border);
 }
 .cli-badge-unknown {
   background: var(--panel-soft);
@@ -2210,7 +2310,7 @@ pre {
 .path-root-chip.active {
   border-color: var(--primary);
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--accent-text);
 }
 
 .path-browser-message {

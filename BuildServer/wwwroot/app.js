@@ -30,6 +30,7 @@ const state = {
   jobModalTimer: null,
   gatewayAgentTimer: null,
   serverPathPicker: null,
+  steamLogin: { sessionId: "", state: "", pollTimer: null, pollDeadline: 0 },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -514,20 +515,20 @@ const CONFIG_FIELD_HELP = {
   configSteamCmdPath: {
     title: "SteamCmd 路径",
     subtitle: "steamcmd 可执行文件的位置。",
-    body: "留空时从系统 PATH 查找 steamcmd；也可以填完整路径，如 C:\\steamcmd\\steamcmd.exe。",
+    body: "留空时优先复用 AUB 已缓存的 steamcmd，其次查找系统 PATH；都没有时会自动从 Valve 官方 CDN 下载并缓存。也可以直接填完整路径，如 C:\\steamcmd\\steamcmd.exe。",
     tips: ["只有开启了 Steam 上传才会用到。"]
   },
   configSteamUsername: {
     title: "Steam 账号",
     subtitle: "用于 steamcmd 登录的 Steam 账号名。",
-    body: "上传构建时需要用它登录 SteamPipe。",
+    body: "首次 Steam 登录与上传构建时使用它；上传时按账号复用本机缓存的登录令牌。",
     tips: ["建议使用有该 App 构建权限的专用账号。"]
   },
   configSteamPassword: {
     title: "Steam 密码",
     subtitle: "steamcmd 登录密码。",
-    body: "与 Steam 账号配套使用，属于敏感信息。",
-    tips: ["配置文件需做好权限保护，不要公开。"]
+    body: "用于每台构建机首次 Steam 登录（发送 Steam Guard 验证码）；登录成功后上传复用登录令牌，不再携带密码。属于敏感信息。",
+    tips: ["配置文件需做好权限保护，不要公开。", "本机首次登录需要密码，之后上传不再需要。"]
   },
   configSteamBuildDescription: {
     title: "构建说明",
@@ -550,8 +551,8 @@ const CONFIG_FIELD_HELP = {
   configSteamUploadEnabled: {
     title: "上传构建到 Steam",
     subtitle: "Steam 上传（steamcmd）标题前的勾选框：决定本配置是否自动上传到 Steamworks。",
-    body: "勾选后打包完成会用 steamcmd 按 Steam App ID / Depot ID 上传构建，可先勾选 Preview 只做验证；不勾选则只本地构建，不上传。",
-    tips: ["上传需要填好 App ID、Depot ID 与 Steam 账号密码。", "首次建议先开 Preview 验证。"]
+    body: "勾选后打包完成会用 steamcmd 按 Steam App ID / Depot ID 上传构建，可先勾选 Preview 只做验证；不勾选则只本地构建，不上传。每台构建机首次上传前需在下方完成一次 Steam Guard 登录。",
+    tips: ["上传需要填好 App ID、Depot ID 与 Steam 账号密码。", "首次登录：填好账号密码后点击下方「发送验证码」，填入邮箱/手机令牌验证码。", "首次建议先开 Preview 验证。"]
   },
   projectProfileDescription: {
     title: "说明",
@@ -908,6 +909,7 @@ function setButtonBusy(id, busy, busyText = "处理中...") {
 }
 
 async function init() {
+  initTheme();
   bindEvents();
   installConfigFieldHelp();
   setConfigFileDefaults();
@@ -1008,6 +1010,14 @@ function bindEvents() {
   $("configProjectDirectoryName")?.addEventListener("change", () => scanBuildProfiles());
   $("configUnityVersionRefreshBtn")?.addEventListener("click", () => scanBuildProfiles({ forceUnityVersion: true }));
   $("configSteamUploadEnabled")?.addEventListener("click", (event) => event.stopPropagation());
+  $("steamLoginStartBtn")?.addEventListener("click", startSteamLogin);
+  $("steamLoginSubmitBtn")?.addEventListener("click", submitSteamLoginCode);
+  $("configSteamGuardCode")?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      submitSteamLoginCode();
+    }
+  });
   $("configName").addEventListener("input", () => {
     if (!state.configFileNameManuallyEdited && !state.editingConfigId) {
       const configName = $("configName").value.trim() || "release";
@@ -2268,6 +2278,160 @@ function resetConfigForm() {
   togglePlatformFields();
   toggleUploadSections();
   $("configAllowMcp").checked = false;
+  resetSteamLoginUi();
+}
+
+function clearSteamLoginPolling() {
+  const login = state.steamLogin;
+  if (!login) return;
+  if (login.pollTimer) {
+    clearTimeout(login.pollTimer);
+    login.pollTimer = null;
+  }
+  login.pollDeadline = 0;
+}
+
+function resetSteamLoginUi(hint = "") {
+  clearSteamLoginPolling();
+  state.steamLogin = { sessionId: "", state: "", pollTimer: null, pollDeadline: 0 };
+  $("steamLoginCodeRow")?.classList.add("hidden");
+  const codeInput = $("configSteamGuardCode");
+  if (codeInput) codeInput.value = "";
+  const status = $("steamLoginStatus");
+  if (status) status.textContent = hint;
+}
+
+function applySteamLoginResult(result, options = {}) {
+  const login = state.steamLogin;
+  if (result?.sessionId) login.sessionId = result.sessionId;
+  login.state = result?.state || "";
+  const status = $("steamLoginStatus");
+  if (status) status.textContent = result?.message || "";
+  const codeRow = $("steamLoginCodeRow");
+  switch (login.state) {
+    case "awaiting_code":
+      codeRow?.classList.remove("hidden");
+      if (!options.skipPolling) {
+        scheduleSteamLoginPolling(login.sessionId);
+        $("configSteamGuardCode")?.focus();
+      }
+      break;
+    case "starting":
+    case "processing":
+    case "awaiting_confirm":
+      codeRow?.classList.add("hidden");
+      if (!options.skipPolling) scheduleSteamLoginPolling(login.sessionId);
+      break;
+    case "success":
+      clearSteamLoginPolling();
+      codeRow?.classList.add("hidden");
+      showMessage(result?.message || "Steam 登录成功。");
+      break;
+    case "failed":
+    case "expired":
+      clearSteamLoginPolling();
+      codeRow?.classList.add("hidden");
+      if (result?.message) showError(new Error(result.message));
+      break;
+    default:
+      break;
+  }
+}
+
+function scheduleSteamLoginPolling(sessionId) {
+  clearSteamLoginPolling();
+  if (!sessionId) return;
+  state.steamLogin.pollDeadline = Date.now() + 180000;
+  const poll = async () => {
+    const login = state.steamLogin;
+    if (!login || login.sessionId !== sessionId) return;
+    if (Date.now() > login.pollDeadline) {
+      login.pollTimer = null;
+      return;
+    }
+    try {
+      const result = await api("/api/steam-login/status", {
+        method: "POST",
+        body: JSON.stringify({ sessionId }),
+      });
+      if (!state.steamLogin || state.steamLogin.sessionId !== sessionId) return;
+      const waiting = ["starting", "processing", "awaiting_confirm", "awaiting_code"].includes(result?.state);
+      applySteamLoginResult(result, { skipPolling: true });
+      if (waiting) {
+        state.steamLogin.pollTimer = setTimeout(poll, 2000);
+      }
+    } catch (error) {
+      clearSteamLoginPolling();
+      const status = $("steamLoginStatus");
+      if (status) status.textContent = error.message || String(error);
+    }
+  };
+  state.steamLogin.pollTimer = setTimeout(poll, 2000);
+}
+
+async function startSteamLogin() {
+  clearMessage();
+  const username = $("configSteamUsername").value.trim();
+  const password = $("configSteamPassword").value;
+  if (!username) {
+    showError(new Error("请先填写 Steam 账号。"));
+    return;
+  }
+  if (!password) {
+    showError(new Error("请先填写 Steam 密码（首次登录需要用它请求验证码）。"));
+    return;
+  }
+
+  clearSteamLoginPolling();
+  $("steamLoginCodeRow")?.classList.add("hidden");
+  const status = $("steamLoginStatus");
+  if (status) status.textContent = "正在向 Steam 请求验证码（首次会自动下载并初始化 steamcmd，可能需要一点时间）…";
+  setButtonBusy("steamLoginStartBtn", true, "发送中...");
+  try {
+    const result = await api("/api/steam-login/start", {
+      method: "POST",
+      body: JSON.stringify({
+        username,
+        password,
+        steamCmdPath: $("configSteamCmdPath").value.trim() || null,
+      }),
+    });
+    state.steamLogin = { sessionId: result?.sessionId || "", state: "", pollTimer: null, pollDeadline: 0 };
+    applySteamLoginResult(result);
+  } catch (error) {
+    resetSteamLoginUi();
+    showError(error);
+  } finally {
+    setButtonBusy("steamLoginStartBtn", false);
+  }
+}
+
+async function submitSteamLoginCode() {
+  clearMessage();
+  const sessionId = state.steamLogin?.sessionId;
+  const code = $("configSteamGuardCode").value.trim();
+  if (!sessionId) {
+    showError(new Error("请先点击「发送验证码」。"));
+    return;
+  }
+  if (!code) {
+    showError(new Error("请填写 Steam Guard 验证码。"));
+    return;
+  }
+
+  setButtonBusy("steamLoginSubmitBtn", true, "验证中...");
+  try {
+    const result = await api("/api/steam-login/submit", {
+      method: "POST",
+      body: JSON.stringify({ sessionId, code }),
+    });
+    $("configSteamGuardCode").value = "";
+    applySteamLoginResult(result);
+  } catch (error) {
+    showError(error);
+  } finally {
+    setButtonBusy("steamLoginSubmitBtn", false);
+  }
 }
 
 function togglePlatformFields() {
@@ -2308,10 +2472,11 @@ function buildProfileDisplayName(profileOrPath) {
   return fileName.replace(/\.asset$/i, "");
 }
 
-function updateAppInfoProfileHint() {
-  const hint = $("configAppInfoProfileHint");
+function updateBuildProfileLocks() {
   const locked = Boolean(($("configBuildProfile")?.value || "").trim());
-  if (hint) hint.classList.toggle("hidden", !locked);
+
+  const appInfoHint = $("configAppInfoProfileHint");
+  if (appInfoHint) appInfoHint.classList.toggle("hidden", !locked);
   $("appInfoSection")?.classList.toggle("profile-locked", locked);
   for (const id of [
     "configProductName",
@@ -2320,14 +2485,18 @@ function updateAppInfoProfileHint() {
     "configBundleVersion",
     "configSyncUnityVersion",
     "configAutoIncrementBuild",
+    "configTeamId",
+    "configIosDeploymentTarget",
+    "configAndroidMinSdkVersion",
+    "configAndroidTargetSdkVersion",
   ]) {
     const control = $(id);
     if (control) control.disabled = locked;
   }
-  for (const id of ["configTeamId", "configIosDeploymentTarget"]) {
-    const control = $(id);
-    if (control) control.disabled = locked;
-  }
+
+  const androidSdkHint = $("configAndroidSdkProfileHint");
+  if (androidSdkHint) androidSdkHint.classList.toggle("hidden", !locked);
+  $("androidSdkFields")?.classList.toggle("profile-locked", locked);
 }
 
 function resetBuildProfileSelect(value = "") {
@@ -2349,14 +2518,14 @@ function resetBuildProfileSelect(value = "") {
   if (hint) {
     hint.textContent = "留空使用传统场景列表；选中后按该 Build Profile 的场景列表与平台设置构建，且会校验目标平台与打包平台一致。";
   }
-  updateAppInfoProfileHint();
+  updateBuildProfileLocks();
 }
 
 function renderBuildProfileHint() {
   const hint = $("configBuildProfileHint");
   const select = $("configBuildProfile");
   if (!hint || !select) return;
-  updateAppInfoProfileHint();
+  updateBuildProfileLocks();
   const platform = $("configBuildPlatform").value || "ios";
   const value = select.value;
   const targets = buildProfileTargetsForPlatform(platform).join(" / ") || "任意";
@@ -2997,6 +3166,7 @@ async function editConfig(configId) {
     return;
   }
 
+  resetSteamLoginUi();
   state.editingConfigId = config.id;
   state.editingConfigPath = config.configPath;
   $("configFormTitle").textContent = "编辑配置";
@@ -5530,6 +5700,47 @@ function loadDeveloperMode() {
   if (cb) cb.checked = state.developerMode;
   if (state.developerMode) $("developerOptionsHint")?.classList.remove("hidden");
   applyDeveloperMode();
+}
+
+// ---- Theme ----
+
+const THEME_STORAGE_KEY = "aub-theme";
+
+function getPreferredTheme() {
+  const saved = localStorage.getItem(THEME_STORAGE_KEY);
+  if (saved === "dark" || saved === "light") return saved;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+  document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
+    btn.textContent = isDark ? "☀ 浅色" : "☾ 暗色";
+    btn.title = isDark ? "切换到浅色主题" : "切换到暗色主题";
+    btn.setAttribute("aria-label", isDark ? "切换到浅色主题" : "切换到暗色主题");
+  });
+}
+
+function toggleTheme() {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  localStorage.setItem(THEME_STORAGE_KEY, next);
+  applyTheme(next);
+}
+
+function initTheme() {
+  applyTheme(getPreferredTheme());
+  document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
+    btn.addEventListener("click", toggleTheme);
+  });
+  if (window.matchMedia) {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (event) => {
+      if (!localStorage.getItem(THEME_STORAGE_KEY)) applyTheme(event.matches ? "dark" : "light");
+    };
+    if (media.addEventListener) media.addEventListener("change", onChange);
+    else if (media.addListener) media.addListener(onChange);
+  }
 }
 
 init();

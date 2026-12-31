@@ -505,12 +505,12 @@ TapTap 渠道复用 Android 的 `androidMinSdkVersion`、`androidTargetSdkVersio
 |------|------|
 | `steamOutputDirectory` | Steam（Windows 64 位）输出目录，留空时自动生成 `Artifacts/<runId>/Steam` |
 | `steamExecutablePath` | Steam 可执行文件路径，必须以 `.exe` 结尾，留空时自动生成 `<输出目录>/<productName>.exe` |
-| `steamUploadEnabled` | 是否在构建完成后通过 `steamcmd +run_app_build` 上传到 Steam |
-| `steamCmdPath` | `steamcmd` 可执行文件路径；留空时从 `PATH`（以及 Windows 常见目录 `C:\steamcmd\steamcmd.exe`）查找 |
+| `steamUploadEnabled` | 是否在构建完成后通过 `steamcmd +run_app_build` 上传到 Steam（自动上传复用本机缓存的 Steam 登录令牌，首次需先完成一次 Steam Guard 登录） |
+| `steamCmdPath` | `steamcmd` 可执行文件完整路径；留空时依次查找 AUB 缓存目录（`<用户数据目录>/AutomationUnityBuildIOS/tools/steamcmd`）、`PATH`（以及 Windows 常见目录 `C:\steamcmd\steamcmd.exe`），都找不到会从 Valve 官方 CDN 自动下载并缓存 |
 | `steamAppId` | Steam 应用数字 ID（上传必填） |
 | `steamDepotId` | Steam Depot 数字 ID（上传必填） |
 | `steamUsername` | steamcmd 登录账号（上传必填） |
-| `steamPassword` | steamcmd 登录密码（上传必填，日志中会脱敏） |
+| `steamPassword` | steamcmd 登录密码（首次 Steam Guard 登录使用，上传必填校验保留，日志中会脱敏；自动上传不携带密码，只复用已缓存的登录令牌） |
 | `steamBuildDescription` | 上传构建说明，留空自动生成 `<productName> <bundleVersion> (build <buildNumber>)` |
 | `steamBranch` | 可选 SetLive 分支（如 `beta`、`default`），留空不上线到分支 |
 | `steamPreview` | 是否以 Steam Preview 模式只验证不上传 |
@@ -754,7 +754,18 @@ Steam 版本构建 Windows 64 位可执行文件（`StandaloneWindows64`），�
 1. 校验配置安全边界和仓库策略，并检查环境。
 2. 校验 Unity 工程目录与 `buildProfile`（存在、是合法 BuildProfile、目标平台兼容 `steam`）。
 3. 调用 Unity BatchMode 执行 `BuildAutomation.SteamBuilder.Build`，输出 `<productName>.exe` 及同目录的 `*_Data`、`UnityPlayer.dll` 等文件。
-4. `steamUploadEnabled=true` 时生成 `steam-app-build.vdf` 与 `steam-depot-build.vdf`，调用 `steamcmd +login <user> <pass> +run_app_build <vdf> +quit` 上传到 Steam。
+4. `steamUploadEnabled=true` 时生成 `steam-app-build.vdf` 与 `steam-depot-build.vdf`，调用 `steamcmd +@NoPromptForPassword 1 +@ShutdownOnFailedCommand 1 +login <user> +run_app_build <vdf> +quit` 上传到 Steam。
+   - 未配置 `steamCmdPath` 且本机没有可用的 `steamcmd` 时，AUB 会自动从 Valve 官方 CDN 下载（Windows 为 `steamcmd.zip`，Linux/macOS 为 `steamcmd_*.tar.gz`），解压到 `<用户数据目录>/AutomationUnityBuildIOS/tools/steamcmd` 并执行一次 `+quit` 完成自更新初始化，后续复用该缓存。
+   - 首次初始化日志：`logs/steamcmd-bootstrap.log`；上传日志：`logs/steamcmd.log`。
+
+### 首次登录（Steam Guard 验证码）
+
+Steam 在**新机器首次登录**时会要求 Steam Guard 验证（向账号邮箱发送验证码，手机令牌账号输入手机令牌码或在手机 Steam App 确认）。自动上传不带密码，只使用 steamcmd 缓存在 `<steamcmd>/config/config.vdf` 里的登录令牌；因此每台构建机首次上传前需要完成一次登录：
+
+- WebUI：打开配置的「Steam 上传（steamcmd）」区块，填好 Steam 账号与密码，点击「发送验证码」，收到邮件后在输入框填入验证码并点击「提交验证码」。成功后提示登录成功，令牌保存在本机 steamcmd 缓存目录。
+- 命令行：在构建机终端运行 `AutomationUnityBuildIOS steam-login --config <配置文件>`，按提示输入 Steam Guard 验证码（手机令牌/手机确认同样支持）。
+- 成功后后续自动上传直接复用令牌，不再需要密码或验证码；更换机器、删除 steamcmd 缓存目录或清除凭据后需要重新登录。
+- 首次登录和上传必须使用同一个系统用户与同一个 steamcmd 路径（`steamCmdPath` 留空时即 AUB 缓存目录）。
 
 ### 配置示例
 

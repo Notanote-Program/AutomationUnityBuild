@@ -15,6 +15,7 @@ internal static class HelpPrinter
               AutomationUnityBuildIOS run
               AutomationUnityBuildIOS run --config configs/build-ios.dev.json
               AutomationUnityBuildIOS doctor --config configs/build-ios.dev.json
+              AutomationUnityBuildIOS steam-login --config configs/build-steam.json
 
             初始化:
               init-config       进入问答式配置向导，生成已填写好的配置文件
@@ -22,6 +23,11 @@ internal static class HelpPrinter
               --template        只生成模板文件，不进入问答
               --platform        生成模板时选择 ios 或 android，例如 --template --platform android
               --force           允许覆盖已有配置文件
+
+            Steam 首次登录:
+              steam-login       在当前终端交互登录一次 Steam 账号（输入密码与 Steam Guard 邮箱验证码/手机令牌），
+                                成功后登录令牌缓存在 steamcmd/config/config.vdf，后续上传不再需要验证码。
+                                未指定 --config 且设置了 AUB_STEAM_USERNAME/AUB_STEAM_PASSWORD 时优先使用环境变量。
 
             常用参数:
               --config, -c      指定配置文件；不指定时会进入选择列表

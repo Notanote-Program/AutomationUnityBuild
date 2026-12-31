@@ -405,7 +405,7 @@ internal static class ConfigEditor
         }) { IsVisible = config => config.IsSteam },
         new(79, "Steam", "Steam Cmd Path", config => Display(config.SteamCmdPath), config =>
         {
-            config.SteamCmdPath = AskString("Steam Cmd Path（steamcmd.exe 路径，留空从 PATH 查找）", config.SteamCmdPath);
+            config.SteamCmdPath = AskString("Steam Cmd Path（steamcmd.exe 路径，留空自动下载并从 PATH 查找）", config.SteamCmdPath);
             return true;
         }) { IsVisible = config => config.IsSteam },
         new(80, "Steam", "Steam App ID", config => Display(config.SteamAppId), config =>
