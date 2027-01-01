@@ -66,7 +66,7 @@ public class SteamBuildConfigTests
 
         config.SteamUsername = "builder";
         config.SteamPassword = "";
-        Assert.Throws<InvalidOperationException>(() => config.EnsureValid());
+        config.EnsureValid();
 
         config.SteamPassword = "secret";
         config.EnsureValid();

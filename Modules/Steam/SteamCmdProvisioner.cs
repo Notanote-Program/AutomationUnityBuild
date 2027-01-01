@@ -45,16 +45,7 @@ internal static class SteamCmdDownloads
 
     public static string DefaultCacheDirectory()
     {
-        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(localData))
-        {
-            localData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                ".local",
-                "share");
-        }
-
-        return Path.GetFullPath(Path.Combine(localData, "AutomationUnityBuildIOS", "tools", "steamcmd"));
+        return SteamCmdDiscovery.DefaultCacheDirectory();
     }
 }
 

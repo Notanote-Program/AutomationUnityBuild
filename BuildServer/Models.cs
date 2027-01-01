@@ -22,6 +22,16 @@ public sealed class BuildServerDatabase
     public List<UnityProjectProfileRecord> UnityProjectProfiles { get; set; } = [];
     public List<VersionProfileRecord> VersionProfiles { get; set; } = [];
     public AutomationToolSettingsRecord? AutomationToolSettings { get; set; }
+    public SteamSettingsRecord? SteamSettings { get; set; }
+}
+
+public sealed class SteamSettingsRecord
+{
+    public string Id { get; set; } = "steam-settings";
+    public string Username { get; set; } = "";
+    public string Password { get; set; } = "";
+    public string SteamCmdPath { get; set; } = "";
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
 }
 
 public sealed class AutomationToolSettingsRecord
@@ -414,6 +424,11 @@ public sealed record SteamLoginSubmitRequest(
     string? Code);
 
 public sealed record SteamLoginStatusRequest(string? SessionId);
+
+public sealed record SteamSettingsRequest(
+    string? Username,
+    string? Password = null,
+    string? SteamCmdPath = null);
 
 public sealed record StartBuildRequest(
     string ProjectId,

@@ -92,7 +92,7 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
             string jobRoot = Path.Combine(options.DataRoot, "jobs", jobId);
             Directory.CreateDirectory(jobRoot);
             string materializedConfigPath = Path.Combine(jobRoot, "build-config.json");
-            MaterializeConfig(project, config, materializedConfigPath, branch, buildNumber, source, effectiveBuildProfile);
+            MaterializeConfig(project, config, materializedConfigPath, branch, buildNumber, source, effectiveBuildProfile, db.SteamSettings);
 
             var job = new BuildJobRecord
             {
@@ -224,15 +224,44 @@ public sealed class BuildQueueService(JsonDatabase database, BuildServerOptions 
                branch.EndsWith(parts[1], StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void MaterializeConfig(ProjectRecord project, BuildConfigRecord config, string targetPath, string branch, string buildNumber, string source, string buildProfile)
+    private static void MaterializeConfig(
+        ProjectRecord project,
+        BuildConfigRecord config,
+        string targetPath,
+        string branch,
+        string buildNumber,
+        string source,
+        string buildProfile,
+        SteamSettingsRecord? steamSettings)
     {
         string fullSourcePath = ExpandPath(config.ConfigPath);
         JsonObject json = JsonNode.Parse(File.ReadAllText(fullSourcePath))?.AsObject()
             ?? throw new InvalidOperationException($"配置文件不是有效 JSON: {config.ConfigPath}");
 
+        string materializedPlatform = string.IsNullOrWhiteSpace(config.BuildPlatform) ? BuildPlatforms.Ios : config.BuildPlatform;
         json["configName"] = config.Name;
-        json["buildPlatform"] = string.IsNullOrWhiteSpace(config.BuildPlatform) ? BuildPlatforms.Ios : config.BuildPlatform;
+        json["buildPlatform"] = materializedPlatform;
         json["buildProfile"] = buildProfile ?? "";
+
+        if (string.Equals(materializedPlatform, BuildPlatforms.Steam, StringComparison.OrdinalIgnoreCase))
+        {
+            if (steamSettings is not null)
+            {
+                string steamUsername = (steamSettings.Username ?? "").Trim();
+                if (steamUsername.Length > 0)
+                {
+                    json["steamUsername"] = steamUsername;
+                }
+
+                json["steamCmdPath"] = (steamSettings.SteamCmdPath ?? "").Trim();
+            }
+
+            // 密码由全局 Steam 配置持有，仅首次登录使用；打包配置不携带密码。
+            if (json["steamPassword"] is not null)
+            {
+                json["steamPassword"] = "";
+            }
+        }
         json["repositoryType"] = RepositoryTypes.Normalize(project.RepositoryType);
         json["localChangesPolicy"] = ResolveLocalChangesPolicy(source);
         json["repositoryUrl"] = project.RepositoryUrl;

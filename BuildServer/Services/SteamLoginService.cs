@@ -37,15 +37,33 @@ public sealed class SteamLoginService(
     {
         string trimmedUsername = (username ?? "").Trim();
         string rawPassword = password ?? "";
+        string trimmedSteamCmdPath = (steamCmdPath ?? "").Trim();
+        SteamSettingsRecord? savedSettings = await database.ReadAsync(db => db.SteamSettings);
+        if (trimmedUsername.Length == 0 && savedSettings is not null)
+        {
+            trimmedUsername = (savedSettings.Username ?? "").Trim();
+        }
+
         if (string.IsNullOrWhiteSpace(trimmedUsername))
         {
-            throw new InvalidOperationException("请先填写 Steam 账号。");
+            throw new InvalidOperationException("请先在「Steam 管理」中填写 Steam 账号。");
+        }
+
+        if (string.IsNullOrWhiteSpace(rawPassword) &&
+            savedSettings is not null &&
+            string.Equals((savedSettings.Username ?? "").Trim(), trimmedUsername, StringComparison.OrdinalIgnoreCase))
+        {
+            rawPassword = savedSettings.Password ?? "";
         }
 
         if (string.IsNullOrWhiteSpace(rawPassword))
         {
-            throw new InvalidOperationException("请先填写 Steam 密码。首次登录需要用它向 Steam 请求验证码。");
+            throw new InvalidOperationException("请填写 Steam 密码。首次登录需要用它向 Steam 请求验证码。");
         }
+
+        string effectiveSteamCmdPath = trimmedSteamCmdPath.Length == 0
+            ? (savedSettings?.SteamCmdPath ?? "").Trim()
+            : trimmedSteamCmdPath;
 
         CleanupExpired();
 
@@ -73,7 +91,7 @@ public sealed class SteamLoginService(
         startInfo.ArgumentList.Add("steam-login");
         startInfo.Environment[SteamLoginProtocol.UsernameEnvironmentVariable] = trimmedUsername;
         startInfo.Environment[SteamLoginProtocol.PasswordEnvironmentVariable] = rawPassword;
-        startInfo.Environment[SteamLoginProtocol.SteamCmdPathEnvironmentVariable] = (steamCmdPath ?? "").Trim();
+        startInfo.Environment[SteamLoginProtocol.SteamCmdPathEnvironmentVariable] = effectiveSteamCmdPath;
         startInfo.Environment[SteamLoginProtocol.ProtocolEnvironmentVariable] = "1";
 
         var session = new SteamLoginSession(Ids.New("steamlogin"), startInfo, logger);

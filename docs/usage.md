@@ -506,11 +506,11 @@ TapTap 渠道复用 Android 的 `androidMinSdkVersion`、`androidTargetSdkVersio
 | `steamOutputDirectory` | Steam（Windows 64 位）输出目录，留空时自动生成 `Artifacts/<runId>/Steam` |
 | `steamExecutablePath` | Steam 可执行文件路径，必须以 `.exe` 结尾，留空时自动生成 `<输出目录>/<productName>.exe` |
 | `steamUploadEnabled` | 是否在构建完成后通过 `steamcmd +run_app_build` 上传到 Steam（自动上传复用本机缓存的 Steam 登录令牌，首次需先完成一次 Steam Guard 登录） |
-| `steamCmdPath` | `steamcmd` 可执行文件完整路径；留空时依次查找 AUB 缓存目录（`<用户数据目录>/AutomationUnityBuildIOS/tools/steamcmd`）、`PATH`（以及 Windows 常见目录 `C:\steamcmd\steamcmd.exe`），都找不到会从 Valve 官方 CDN 自动下载并缓存 |
+| `steamCmdPath` | `steamcmd` 可执行文件完整路径；留空时依次查找 AUB 缓存目录（`<用户数据目录>/AutomationUnityBuildIOS/tools/steamcmd`）、`PATH`（以及 Windows 常见目录 `C:\steamcmd\steamcmd.exe`），都找不到会从 Valve 官方 CDN 自动下载并缓存。WebUI 由左侧「Steam 管理」的全局配置维护，保存配置/打包时自动带入 |
 | `steamAppId` | Steam 应用数字 ID（上传必填） |
 | `steamDepotId` | Steam Depot 数字 ID（上传必填） |
-| `steamUsername` | steamcmd 登录账号（上传必填） |
-| `steamPassword` | steamcmd 登录密码（首次 Steam Guard 登录使用，上传必填校验保留，日志中会脱敏；自动上传不携带密码，只复用已缓存的登录令牌） |
+| `steamUsername` | steamcmd 登录账号（上传必填）。WebUI 由左侧「Steam 管理」的全局 Steam 账号自动带入（所有 Steam 配置共用一个账号）；命令行/手写 JSON 可直接填写 |
+| `steamPassword` | 仅首次 Steam Guard 登录使用；WebUI 在左侧「Steam 管理」全局配置里保存，不写入打包配置 JSON。自动上传不携带密码，只复用已缓存的登录令牌；命令行 `steam-login --config` 未填密码时会交互提示输入 |
 | `steamBuildDescription` | 上传构建说明，留空自动生成 `<productName> <bundleVersion> (build <buildNumber>)` |
 | `steamBranch` | 可选 SetLive 分支（如 `beta`、`default`），留空不上线到分支 |
 | `steamPreview` | 是否以 Steam Preview 模式只验证不上传 |
@@ -762,10 +762,13 @@ Steam 版本构建 Windows 64 位可执行文件（`StandaloneWindows64`），�
 
 Steam 在**新机器首次登录**时会要求 Steam Guard 验证（向账号邮箱发送验证码，手机令牌账号输入手机令牌码或在手机 Steam App 确认）。自动上传不带密码，只使用 steamcmd 缓存在 `<steamcmd>/config/config.vdf` 里的登录令牌；因此每台构建机首次上传前需要完成一次登录：
 
-- WebUI：打开配置的「Steam 上传（steamcmd）」区块，填好 Steam 账号与密码，点击「发送验证码」，收到邮件后在输入框填入验证码并点击「提交验证码」。成功后提示登录成功，令牌保存在本机 steamcmd 缓存目录。
+- WebUI：打开 BuildServer 网页后台左侧 **「Steam 管理」** 页面（配置分组下，与工程/版本/签名/证书管理并列），填写 **全局 Steam 账号、Steam 密码、SteamCmd 路径** 并保存——所有 Steam 配置共用这一个账号，不需要在每个打包配置里重复填写。然后在同一页面的「首次登录（Steam Guard 验证码）」区域点击「发送验证码」，收到邮件后在输入框填入验证码并点击「提交验证码」。成功后提示登录成功，令牌保存在本机 steamcmd 缓存目录。
+  - 配置编辑页的「Steam 上传（steamcmd）」区块只保留 App ID、Depot ID、构建说明、分支等本配置专属项；Steam 账号与 SteamCmd 路径由全局配置在保存/打包时自动带入，配置文件不再保存 Steam 密码。
+  - 启用 Steam 上传前需先在「Steam 管理」填写全局 Steam 账号；修改并保存全局 Steam 配置时，已有 Steam 配置文件会自动同步新的账号与 SteamCmd 路径。
 - 命令行：在构建机终端运行 `AutomationUnityBuildIOS steam-login --config <配置文件>`，按提示输入 Steam Guard 验证码（手机令牌/手机确认同样支持）。
 - 成功后后续自动上传直接复用令牌，不再需要密码或验证码；更换机器、删除 steamcmd 缓存目录或清除凭据后需要重新登录。
 - 首次登录和上传必须使用同一个系统用户与同一个 steamcmd 路径（`steamCmdPath` 留空时即 AUB 缓存目录）。
+- 「Steam 管理」中的全局 Steam 配置随数据导出/导入一起备份（数据管理中的「Steam 设置」类别）。
 
 ### 配置示例
 
@@ -777,11 +780,12 @@ Steam 在**新机器首次登录**时会要求 Steam Guard 验证（向账号邮
   "steamAppId": "123456",
   "steamDepotId": "123457",
   "steamUsername": "builder",
-  "steamPassword": "your-password",
   "steamUploadEnabled": true,
   "steamBranch": "beta"
 }
 ```
+
+> `steamPassword` 不是自动上传的必填字段（上传只复用缓存令牌）；只有希望 `steam-login --config` 命令行登录时免交互输入密码才会用到。WebUI 的「Steam 管理」将密码保存在 BuildServer 数据中，不写入配置文件。
 
 Steam 相关代码在 `Modules/Steam/` 目录下，Unity 侧脚本为 `UnityBuildScripts/Steam/BuildSteam.cs`。
 

@@ -65,10 +65,6 @@ internal sealed partial class BuildConfig
         {
             throw new InvalidOperationException("steamUploadEnabled=true 时必须配置 steamUsername（steamcmd 登录账号）。");
         }
-
-        if (string.IsNullOrWhiteSpace(SteamPassword))
-        {
-            throw new InvalidOperationException("steamUploadEnabled=true 时必须配置 steamPassword（steamcmd 登录密码）。");
-        }
+        // 上传复用 steamcmd 缓存的登录令牌，不再需要 steamPassword；密码仅用于首次 Steam Guard 登录。
     }
 }

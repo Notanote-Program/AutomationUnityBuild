@@ -50,6 +50,7 @@
           <button data-tab="versionProfiles">版本管理</button>
           <button data-tab="signingProfiles">签名管理</button>
           <button data-tab="certProfiles">证书管理</button>
+          <button data-tab="steamSettings">Steam 管理</button>
           <button data-tab="dataManager">数据管理</button>
         </div>
         <div class="side-group">
@@ -460,33 +461,20 @@
                         <input id="configSteamUploadEnabled" type="checkbox" title="勾选后打包完成自动上传到 Steam；不勾选则只在本地构建，不上传">
                         <span>Steam 上传（steamcmd）</span>
                       </span>
-                      <small>勾选上方复选框后，打包完成自动上传；配置项：App ID、Depot ID、steamcmd（留空自动下载）与账号</small>
+                      <small>勾选上方复选框后，打包完成自动上传；请在左侧「Steam 管理」维护全局 Steam 账号，这里填写 App ID、Depot ID 等本配置专属项</small>
                     </summary>
                     <div class="form-grid">
                       <label>Steam App ID<input id="configSteamAppId" placeholder="Steam 应用数字 ID"></label>
                       <label>Steam Depot ID<input id="configSteamDepotId" placeholder="Steam Depot 数字 ID"></label>
-                      <label>SteamCmd 路径<input id="configSteamCmdPath" placeholder="留空自动下载并缓存，也可填已有路径"></label>
-                      <label>Steam 账号<input id="configSteamUsername" placeholder="steamcmd 登录用户名"></label>
-                      <label>Steam 密码<input id="configSteamPassword" type="password" placeholder="steamcmd 登录密码（首次登录用）"></label>
                       <label>构建说明<input id="configSteamBuildDescription" placeholder="留空自动生成"></label>
                       <label>上线分支（SetLive）<input id="configSteamBranch" placeholder="留空不上线，例如 beta / default"></label>
                       <label><input id="configSteamPreview" type="checkbox"> Preview（只验证不上传）</label>
                     </div>
                     <div class="form-grid">
                       <div class="span-2 hint">
-                        首次登录（Steam Guard 验证码）：新机器首次上传前需要先登录一次。点击「发送验证码」后，Steam 会向该账号邮箱发送验证码（手机令牌账号请输入手机令牌码，或在手机 Steam App 中确认）。
-                        成功后登录令牌会缓存在本机 steamcmd 的 config/config.vdf，之后自动上传直接复用登录令牌，不再需要密码或验证码。
+                        Steam 账号、密码、steamcmd 路径与首次 Steam Guard 登录统一在左侧「Steam 管理」维护，所有 Steam 配置共用同一个账号，保存或打包时会自动带入本配置。
+                        <span id="configSteamGlobalAccount"></span>
                       </div>
-                      <div class="span-2 form-actions">
-                        <button id="steamLoginStartBtn" class="secondary" type="button">发送验证码</button>
-                      </div>
-                      <div id="steamLoginCodeRow" class="span-2 hidden">
-                        <label>Steam Guard 验证码<input id="configSteamGuardCode" placeholder="邮箱验证码或手机令牌码" autocomplete="one-time-code"></label>
-                        <div class="form-actions">
-                          <button id="steamLoginSubmitBtn" class="secondary" type="button">提交验证码</button>
-                        </div>
-                      </div>
-                      <p id="steamLoginStatus" class="muted span-2"></p>
                     </div>
                   </details>
                 </div>
@@ -840,6 +828,38 @@
           </div>
         </section>
 
+        <section id="steamSettingsTab" class="tab hidden">
+          <div class="grid two">
+            <form id="steamSettingsForm" class="panel">
+              <h3>全局 Steam 配置</h3>
+              <p class="muted">所有 Steam 平台配置共用下面这一个 Steam 账号，填写并保存一次即可；SteamCmd 路径与账号会由全局配置自动带入各 Steam 配置。</p>
+              <label>Steam 账号<input id="steamSettingUsername" placeholder="steamcmd 登录用户名" autocomplete="off"></label>
+              <label>Steam 密码<input id="steamSettingPassword" type="password" placeholder="留空不修改已保存的密码" autocomplete="new-password"></label>
+              <p id="steamSettingPasswordHint" class="muted small">尚未保存密码</p>
+              <label>SteamCmd 路径<input id="steamSettingCmdPath" placeholder="留空自动下载并缓存，也可填已有路径"></label>
+              <p id="steamSettingCmdPathHint" class="muted small"></p>
+              <div class="form-actions">
+                <button id="steamSaveBtn" type="submit">保存 Steam 配置</button>
+              </div>
+            </form>
+
+            <section class="panel">
+              <h3>首次登录（Steam Guard 验证码）</h3>
+              <p class="muted">每台构建机第一次登录需要 Steam Guard 验证：邮箱验证码、手机令牌码，或在手机 Steam App 中确认。成功后登录令牌会缓存在本机 steamcmd 的 config/config.vdf，所有 Steam 配置自动上传时共用，不再需要密码或验证码。</p>
+              <div class="form-actions">
+                <button id="steamLoginStartBtn" class="secondary" type="button">发送验证码</button>
+              </div>
+              <div id="steamLoginCodeRow" class="hidden" style="margin-top: 12px;">
+                <label>Steam Guard 验证码<input id="steamLoginCode" placeholder="邮箱验证码或手机令牌码" autocomplete="one-time-code"></label>
+                <div class="form-actions">
+                  <button id="steamLoginSubmitBtn" class="secondary" type="button">提交验证码</button>
+                </div>
+              </div>
+              <p id="steamLoginStatus" class="muted"></p>
+            </section>
+          </div>
+        </section>
+
         <section id="dataManagerTab" class="tab hidden">
           <div class="grid two">
             <section class="panel">
@@ -860,6 +880,7 @@
                 <label><input type="checkbox" class="export-cat" value="versionProfiles" checked> 版本模板</label>
                 <label><input type="checkbox" class="export-cat" value="notificationContacts" checked> 通知联系人</label>
                 <label><input type="checkbox" class="export-cat" value="emailSettings" checked> 邮件设置</label>
+                <label><input type="checkbox" class="export-cat" value="steamSettings" checked> Steam 设置</label>
               </div>
               <div class="form-actions">
                 <button id="exportAllBtn" class="secondary" type="button">全选</button>

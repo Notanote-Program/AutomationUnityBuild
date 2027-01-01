@@ -30,6 +30,7 @@ const state = {
   jobModalTimer: null,
   gatewayAgentTimer: null,
   serverPathPicker: null,
+  steamSettings: null,
   steamLogin: { sessionId: "", state: "", pollTimer: null, pollDeadline: 0 },
 };
 
@@ -512,23 +513,23 @@ const CONFIG_FIELD_HELP = {
     body: "构建内容会作为这个 Depot 上传到 Steam。开启自动上传时必须填写。",
     tips: ["可在 Steamworks 后台该应用的 Depot 设置里查看。"]
   },
-  configSteamCmdPath: {
-    title: "SteamCmd 路径",
-    subtitle: "steamcmd 可执行文件的位置。",
-    body: "留空时优先复用 AUB 已缓存的 steamcmd，其次查找系统 PATH；都没有时会自动从 Valve 官方 CDN 下载并缓存。也可以直接填完整路径，如 C:\\steamcmd\\steamcmd.exe。",
-    tips: ["只有开启了 Steam 上传才会用到。"]
-  },
-  configSteamUsername: {
+  steamSettingUsername: {
     title: "Steam 账号",
-    subtitle: "用于 steamcmd 登录的 Steam 账号名。",
-    body: "首次 Steam 登录与上传构建时使用它；上传时按账号复用本机缓存的登录令牌。",
-    tips: ["建议使用有该 App 构建权限的专用账号。"]
+    subtitle: "全局 Steam 登录账号（所有 Steam 配置共用）。",
+    body: "用于首次 Steam 登录与自动上传；上传时按账号复用本机缓存的登录令牌。",
+    tips: ["只需在「Steam 管理」填写一次，所有 Steam 配置自动共用。", "建议使用有该 App 构建权限的专用账号。"]
   },
-  configSteamPassword: {
+  steamSettingPassword: {
     title: "Steam 密码",
-    subtitle: "steamcmd 登录密码。",
-    body: "用于每台构建机首次 Steam 登录（发送 Steam Guard 验证码）；登录成功后上传复用登录令牌，不再携带密码。属于敏感信息。",
-    tips: ["配置文件需做好权限保护，不要公开。", "本机首次登录需要密码，之后上传不再需要。"]
+    subtitle: "全局 Steam 登录密码。",
+    body: "用于每台构建机首次 Steam 登录（发送 Steam Guard 验证码）；登录成功后自动上传复用登录令牌，不再携带密码。属于敏感信息。保存后留空表示不修改已保存的密码。",
+    tips: ["密码只保存在 BuildServer 数据中，不会写入打包配置文件。", "首次登录需要密码，之后上传不再需要。"]
+  },
+  steamSettingCmdPath: {
+    title: "SteamCmd 路径",
+    subtitle: "steamcmd 可执行文件的位置（全局共用）。",
+    body: "留空时优先复用 AUB 已缓存的 steamcmd，其次查找系统 PATH；都没有时会自动从 Valve 官方 CDN 下载并缓存。也可以直接填完整路径，如 C:\\steamcmd\\steamcmd.exe。",
+    tips: ["留空即可，首次使用会自动下载。"]
   },
   configSteamBuildDescription: {
     title: "构建说明",
@@ -551,8 +552,8 @@ const CONFIG_FIELD_HELP = {
   configSteamUploadEnabled: {
     title: "上传构建到 Steam",
     subtitle: "Steam 上传（steamcmd）标题前的勾选框：决定本配置是否自动上传到 Steamworks。",
-    body: "勾选后打包完成会用 steamcmd 按 Steam App ID / Depot ID 上传构建，可先勾选 Preview 只做验证；不勾选则只本地构建，不上传。每台构建机首次上传前需在下方完成一次 Steam Guard 登录。",
-    tips: ["上传需要填好 App ID、Depot ID 与 Steam 账号密码。", "首次登录：填好账号密码后点击下方「发送验证码」，填入邮箱/手机令牌验证码。", "首次建议先开 Preview 验证。"]
+    body: "勾选后打包完成会用 steamcmd 按 Steam App ID / Depot ID 上传构建，可先勾选 Preview 只做验证；不勾选则只本地构建，不上传。Steam 账号、密码与首次 Steam Guard 登录统一在左侧「Steam 管理」维护。",
+    tips: ["上传需要填好 App ID 与 Depot ID。", "先在左侧「Steam 管理」保存全局 Steam 账号并完成首次登录。", "首次建议先开 Preview 验证。"]
   },
   projectProfileDescription: {
     title: "说明",
@@ -1010,9 +1011,10 @@ function bindEvents() {
   $("configProjectDirectoryName")?.addEventListener("change", () => scanBuildProfiles());
   $("configUnityVersionRefreshBtn")?.addEventListener("click", () => scanBuildProfiles({ forceUnityVersion: true }));
   $("configSteamUploadEnabled")?.addEventListener("click", (event) => event.stopPropagation());
+  $("steamSettingsForm")?.addEventListener("submit", saveSteamSettings);
   $("steamLoginStartBtn")?.addEventListener("click", startSteamLogin);
   $("steamLoginSubmitBtn")?.addEventListener("click", submitSteamLoginCode);
-  $("configSteamGuardCode")?.addEventListener("keydown", (event) => {
+  $("steamLoginCode")?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
       submitSteamLoginCode();
@@ -1822,6 +1824,7 @@ function applyDashboard(dashboard) {
   state.signingProfiles = dashboard.signingProfiles || [];
   state.versionProfiles = dashboard.versionProfiles || [];
   state.unityProjectProfiles = dashboard.unityProjectProfiles || [];
+  state.steamSettings = dashboard.steamSettings || null;
   renderProjects();
   renderConfigsSelects();
   renderJobs();
@@ -1834,6 +1837,7 @@ function applyDashboard(dashboard) {
   renderSigningProfiles();
   renderUnityProfiles();
   renderVersionProfiles();
+  renderSteamSettingsSummary();
   updatePermissionControls();
 }
 
@@ -1876,7 +1880,7 @@ function setTab(tab) {
   });
   document.querySelectorAll(".tab").forEach((panel) => panel.classList.add("hidden"));
   $(`${tab}Tab`).classList.remove("hidden");
-  const title = { builds: "打包任务", projects: "配置管理", projectProfiles: "项目管理", unityProfiles: "工程管理", versionProfiles: "版本管理", certProfiles: "证书管理", signingProfiles: "签名管理", dataManager: "数据管理", workers: "Worker 节点", audit: "审计日志", users: "用户权限", help: "填写说明", settings: "邮件通知", systemSettings: "系统设置", storage: "存储管理", gateway: "Gateway 连接" }[tab];
+  const title = { builds: "打包任务", projects: "配置管理", projectProfiles: "项目管理", unityProfiles: "工程管理", versionProfiles: "版本管理", certProfiles: "证书管理", signingProfiles: "签名管理", steamSettings: "Steam 管理", dataManager: "数据管理", workers: "Worker 节点", audit: "审计日志", users: "用户权限", help: "填写说明", settings: "邮件通知", systemSettings: "系统设置", storage: "存储管理", gateway: "Gateway 连接" }[tab];
   $("pageTitle").textContent = title;
   $("activeRouteTag").textContent = title;
   if (tab === "users" && isAdmin()) {
@@ -1894,6 +1898,9 @@ function setTab(tab) {
   }
   if (tab === "settings" && canManageProjects()) {
     loadEmailSettings().catch(showError);
+  }
+  if (tab === "steamSettings" && canManageProjects()) {
+    loadSteamSettings().catch(showError);
   }
   if (tab === "storage" && canManageProjects()) {
     loadStorageData().catch(showError);
@@ -2130,11 +2137,8 @@ function collectConfigFilePayload() {
     steamOutputDirectory: $("configSteamOutputDirectory").value || null,
     steamExecutablePath: $("configSteamExecutablePath").value || null,
     steamUploadEnabled: $("configSteamUploadEnabled").checked,
-    steamCmdPath: $("configSteamCmdPath").value || null,
     steamAppId: $("configSteamAppId").value || null,
     steamDepotId: $("configSteamDepotId").value || null,
-    steamUsername: $("configSteamUsername").value || null,
-    steamPassword: $("configSteamPassword").value || null,
     steamBuildDescription: $("configSteamBuildDescription").value || null,
     steamBranch: $("configSteamBranch").value || null,
     steamPreview: $("configSteamPreview").checked,
@@ -2237,11 +2241,8 @@ function setConfigFileDefaults() {
   $("configSteamOutputDirectory").value = "";
   $("configSteamExecutablePath").value = "";
   $("configSteamUploadEnabled").checked = false;
-  $("configSteamCmdPath").value = "";
   $("configSteamAppId").value = "";
   $("configSteamDepotId").value = "";
-  $("configSteamUsername").value = "";
-  $("configSteamPassword").value = "";
   $("configSteamBuildDescription").value = "";
   $("configSteamBranch").value = "";
   $("configSteamPreview").checked = false;
@@ -2278,7 +2279,94 @@ function resetConfigForm() {
   togglePlatformFields();
   toggleUploadSections();
   $("configAllowMcp").checked = false;
-  resetSteamLoginUi();
+}
+
+function renderSteamSettingsSummary() {
+  const hint = $("configSteamGlobalAccount");
+  if (!hint) return;
+  const settings = state.steamSettings;
+  const username = (settings?.username || "").trim();
+  if (!username) {
+    hint.textContent = " 当前尚未在「Steam 管理」配置全局 Steam 账号。";
+    return;
+  }
+  const passwordState = settings?.hasPassword ? "已保存密码" : "未保存密码";
+  hint.textContent = ` 当前全局 Steam 账号：${username}（${passwordState}）。`;
+}
+
+function applySteamCmdDetection(result, options = {}) {
+  const input = $("steamSettingCmdPath");
+  const hint = $("steamSettingCmdPathHint");
+  if (!input || !hint) return;
+  const path = (result?.detectedSteamCmdPath || "").trim();
+  const source = result?.detectedSteamCmdSource || "";
+  if (!path) {
+    hint.textContent = "";
+    return;
+  }
+  const sourceLabel = source === "cache"
+    ? "AUB 自动下载缓存"
+    : source === "path"
+      ? "系统 PATH"
+      : source === "windows-default"
+        ? "默认安装目录"
+        : "已保存路径";
+  if (options.autoFillIfEmpty && !input.value.trim()) {
+    input.value = path;
+    hint.textContent = `检测到可用的 steamcmd 安装（${sourceLabel}）：${path}，已自动填充，可直接保存。`;
+    return;
+  }
+  hint.textContent = `检测到可用的 steamcmd 安装（${sourceLabel}）：${path}`;
+}
+
+async function refreshSteamCmdDetection() {
+  try {
+    const result = await api("/api/steam-settings/detect");
+    applySteamCmdDetection(result, { autoFillIfEmpty: true });
+  } catch {
+    // 检测失败不影响当前页面操作。
+  }
+}
+
+async function loadSteamSettings() {
+  const settings = await api("/api/steam-settings");
+  state.steamSettings = settings;
+  $("steamSettingUsername").value = settings.username || "";
+  $("steamSettingPassword").value = "";
+  $("steamSettingCmdPath").value = settings.steamCmdPath || "";
+  $("steamSettingPasswordHint").textContent = settings.hasPassword
+    ? "已保存密码；留空表示不修改。"
+    : "尚未保存密码，首次登录前需要填写。";
+  applySteamCmdDetection(settings, { autoFillIfEmpty: true });
+  renderSteamSettingsSummary();
+}
+
+async function saveSteamSettings(event) {
+  event.preventDefault();
+  clearMessage();
+  setButtonBusy("steamSaveBtn", true, "保存中...");
+  try {
+    const saved = await api("/api/steam-settings", {
+      method: "PUT",
+      body: JSON.stringify({
+        username: $("steamSettingUsername").value.trim(),
+        password: $("steamSettingPassword").value || null,
+        steamCmdPath: $("steamSettingCmdPath").value.trim() || null,
+      }),
+    });
+    state.steamSettings = saved;
+    $("steamSettingPassword").value = "";
+    $("steamSettingPasswordHint").textContent = saved.hasPassword
+      ? "已保存密码；留空表示不修改。"
+      : "尚未保存密码，首次登录前需要填写。";
+    applySteamCmdDetection(saved, { autoFillIfEmpty: true });
+    renderSteamSettingsSummary();
+    showMessage("Steam 配置已保存，现有 Steam 配置会自动使用新的账号信息。");
+  } catch (error) {
+    showError(error);
+  } finally {
+    setButtonBusy("steamSaveBtn", false);
+  }
 }
 
 function clearSteamLoginPolling() {
@@ -2295,7 +2383,7 @@ function resetSteamLoginUi(hint = "") {
   clearSteamLoginPolling();
   state.steamLogin = { sessionId: "", state: "", pollTimer: null, pollDeadline: 0 };
   $("steamLoginCodeRow")?.classList.add("hidden");
-  const codeInput = $("configSteamGuardCode");
+  const codeInput = $("steamLoginCode");
   if (codeInput) codeInput.value = "";
   const status = $("steamLoginStatus");
   if (status) status.textContent = hint;
@@ -2313,7 +2401,7 @@ function applySteamLoginResult(result, options = {}) {
       codeRow?.classList.remove("hidden");
       if (!options.skipPolling) {
         scheduleSteamLoginPolling(login.sessionId);
-        $("configSteamGuardCode")?.focus();
+        $("steamLoginCode")?.focus();
       }
       break;
     case "starting":
@@ -2326,6 +2414,7 @@ function applySteamLoginResult(result, options = {}) {
       clearSteamLoginPolling();
       codeRow?.classList.add("hidden");
       showMessage(result?.message || "Steam 登录成功。");
+      refreshSteamCmdDetection();
       break;
     case "failed":
     case "expired":
@@ -2371,13 +2460,16 @@ function scheduleSteamLoginPolling(sessionId) {
 
 async function startSteamLogin() {
   clearMessage();
-  const username = $("configSteamUsername").value.trim();
-  const password = $("configSteamPassword").value;
+  const username = $("steamSettingUsername").value.trim();
+  const password = $("steamSettingPassword").value;
   if (!username) {
     showError(new Error("请先填写 Steam 账号。"));
     return;
   }
-  if (!password) {
+  const savedSettings = state.steamSettings;
+  const canUseSavedPassword = Boolean(savedSettings?.hasPassword) &&
+    String(savedSettings.username || "").trim().toLowerCase() === username.toLowerCase();
+  if (!password && !canUseSavedPassword) {
     showError(new Error("请先填写 Steam 密码（首次登录需要用它请求验证码）。"));
     return;
   }
@@ -2392,8 +2484,8 @@ async function startSteamLogin() {
       method: "POST",
       body: JSON.stringify({
         username,
-        password,
-        steamCmdPath: $("configSteamCmdPath").value.trim() || null,
+        password: password || null,
+        steamCmdPath: $("steamSettingCmdPath").value.trim() || null,
       }),
     });
     state.steamLogin = { sessionId: result?.sessionId || "", state: "", pollTimer: null, pollDeadline: 0 };
@@ -2409,7 +2501,7 @@ async function startSteamLogin() {
 async function submitSteamLoginCode() {
   clearMessage();
   const sessionId = state.steamLogin?.sessionId;
-  const code = $("configSteamGuardCode").value.trim();
+  const code = $("steamLoginCode").value.trim();
   if (!sessionId) {
     showError(new Error("请先点击「发送验证码」。"));
     return;
@@ -2425,7 +2517,7 @@ async function submitSteamLoginCode() {
       method: "POST",
       body: JSON.stringify({ sessionId, code }),
     });
-    $("configSteamGuardCode").value = "";
+    $("steamLoginCode").value = "";
     applySteamLoginResult(result);
   } catch (error) {
     showError(error);
@@ -3166,7 +3258,6 @@ async function editConfig(configId) {
     return;
   }
 
-  resetSteamLoginUi();
   state.editingConfigId = config.id;
   state.editingConfigPath = config.configPath;
   $("configFormTitle").textContent = "编辑配置";
@@ -3265,11 +3356,8 @@ function fillConfigFormFromJson(content, config) {
   $("configSteamOutputDirectory").value = content.steamOutputDirectory || "";
   $("configSteamExecutablePath").value = content.steamExecutablePath || "";
   $("configSteamUploadEnabled").checked = Boolean(content.steamUploadEnabled);
-  $("configSteamCmdPath").value = content.steamCmdPath || "";
   $("configSteamAppId").value = content.steamAppId || "";
   $("configSteamDepotId").value = content.steamDepotId || "";
-  $("configSteamUsername").value = content.steamUsername || "";
-  $("configSteamPassword").value = content.steamPassword || "";
   $("configSteamBuildDescription").value = content.steamBuildDescription || "";
   $("configSteamBranch").value = content.steamBranch || "";
   $("configSteamPreview").checked = Boolean(content.steamPreview);

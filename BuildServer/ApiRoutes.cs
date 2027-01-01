@@ -113,6 +113,10 @@ public static class ApiRoutes
         app.MapGet("/api/automation-tool", GetAutomationToolAsync);
         app.MapPut("/api/automation-tool", UpdateAutomationToolAsync);
 
+        app.MapGet("/api/steam-settings", GetSteamSettingsAsync);
+        app.MapPut("/api/steam-settings", UpdateSteamSettingsAsync);
+        app.MapGet("/api/steam-settings/detect", DetectSteamCmdAsync);
+
         app.MapPost("/api/steam-login/start", SteamLoginStartAsync);
         app.MapPost("/api/steam-login/submit", SteamLoginSubmitAsync);
         app.MapPost("/api/steam-login/status", SteamLoginStatusAsync);
@@ -182,6 +186,15 @@ public static class ApiRoutes
             signingProfiles = db.SigningProfiles.OrderBy(s => s.Name).ToList(),
             unityProjectProfiles = db.UnityProjectProfiles.OrderBy(u => u.Name).ToList(),
             versionProfiles = db.VersionProfiles.OrderBy(v => v.Name).ToList(),
+            steamSettings = db.SteamSettings is null
+                ? null
+                : new
+                {
+                    username = db.SteamSettings.Username ?? "",
+                    steamCmdPath = db.SteamSettings.SteamCmdPath ?? "",
+                    hasPassword = !string.IsNullOrWhiteSpace(db.SteamSettings.Password),
+                    updatedAt = db.SteamSettings.UpdatedAt
+                },
             settings = new
             {
                 options.DataRoot,
@@ -623,9 +636,11 @@ public static class ApiRoutes
 
                 string? dir = Path.GetDirectoryName(configPath);
                 if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+                JsonObject configJson = BuildConfigJson(project, request, configName, buildPlatform);
+                ApplyGlobalSteamSettings(configJson, buildPlatform, db.SteamSettings);
                 WriteTextAtomically(
                     configPath,
-                    BuildConfigJson(project, request, configName, buildPlatform).ToJsonString(IndentedCamelizeOptions) + Environment.NewLine);
+                    configJson.ToJsonString(IndentedCamelizeOptions) + Environment.NewLine);
 
                 BuildConfigRecord? existingConfig = db.Configs.FirstOrDefault(config =>
                     config.ProjectId == project.Id &&
@@ -933,9 +948,11 @@ public static class ApiRoutes
 
                 string? dir2 = Path.GetDirectoryName(configPath);
                 if (!string.IsNullOrWhiteSpace(dir2)) Directory.CreateDirectory(dir2);
+                JsonObject configJson = BuildConfigJson(project, request, configName, buildPlatform);
+                ApplyGlobalSteamSettings(configJson, buildPlatform, db.SteamSettings);
                 WriteTextAtomically(
                     configPath,
-                    BuildConfigJson(project, request, configName, buildPlatform).ToJsonString(IndentedCamelizeOptions) + Environment.NewLine);
+                    configJson.ToJsonString(IndentedCamelizeOptions) + Environment.NewLine);
 
                 record.ProjectId = project.Id;
                 record.Name = configName;
@@ -2575,7 +2592,7 @@ public static class ApiRoutes
     private static readonly string[] ExportCategories =
     [
         "projects", "configs", "projectProfiles", "unityProjectProfiles",
-        "signingProfiles", "certificateProfiles", "versionProfiles", "notificationContacts", "emailSettings"
+        "signingProfiles", "certificateProfiles", "versionProfiles", "notificationContacts", "emailSettings", "steamSettings"
     ];
 
     private static async Task<IResult> ExportDataAsync(HttpContext context, AuthService auth, JsonDatabase database, BuildServerOptions options)
@@ -2623,6 +2640,9 @@ public static class ApiRoutes
                         break;
                     case "emailsettings":
                         dict["emailSettings"] = db.EmailSettings;
+                        break;
+                    case "steamsettings":
+                        dict["steamSettings"] = db.SteamSettings;
                         break;
                 }
             }
@@ -2963,6 +2983,16 @@ public static class ApiRoutes
                     if (settings is not null)
                     {
                         db.EmailSettings = settings;
+                        imported++;
+                    }
+                }
+
+                if (payload["steamSettings"] is JsonNode steamSettingsNode)
+                {
+                    var settings = steamSettingsNode.Deserialize<SteamSettingsRecord>(CamelizeOptions);
+                    if (settings is not null)
+                    {
+                        db.SteamSettings = settings;
                         imported++;
                     }
                 }
@@ -3454,16 +3484,6 @@ public static class ApiRoutes
             {
                 throw new InvalidOperationException("启用 Steam 上传时，必须填写数字 Steam Depot ID。");
             }
-
-            if (string.IsNullOrWhiteSpace(steamUsername))
-            {
-                throw new InvalidOperationException("启用 Steam 上传时，必须填写 steamcmd 登录账号 Steam Username。");
-            }
-
-            if (string.IsNullOrWhiteSpace(steamPassword))
-            {
-                throw new InvalidOperationException("启用 Steam 上传时，必须填写 steamcmd 登录密码 Steam Password。");
-            }
         }
 
         json["steamOutputDirectory"] = steamOutputDirectory;
@@ -3799,6 +3819,206 @@ public static class ApiRoutes
         bool underAllowedRoot = options.AllowedArtifactsRoots.Count == 0 ||
                                 options.AllowedArtifactsRoots.Any(root => BuildServerPathSafety.IsSafeSameOrChild(path, root));
         return underJobRoot && underAllowedRoot;
+    }
+
+    private static async Task<IResult> GetSteamSettingsAsync(HttpContext context, AuthService auth, JsonDatabase database)
+    {
+        CurrentUser? user = await auth.GetUserAsync(context);
+        if (user is null) return Results.Unauthorized();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
+
+        return Results.Ok(await database.ReadAsync(db =>
+        {
+            SteamSettingsRecord? settings = db.SteamSettings;
+            SteamCmdInstallation? installation = DetectSteamCmdInstallation(settings);
+            return (object)new
+            {
+                username = settings?.Username ?? "",
+                steamCmdPath = settings?.SteamCmdPath ?? "",
+                hasPassword = !string.IsNullOrWhiteSpace(settings?.Password),
+                updatedAt = settings?.UpdatedAt,
+                detectedSteamCmdPath = installation?.Path,
+                detectedSteamCmdSource = installation?.Source
+            };
+        }));
+    }
+
+    private static async Task<IResult> DetectSteamCmdAsync(HttpContext context, AuthService auth, JsonDatabase database)
+    {
+        CurrentUser? user = await auth.GetUserAsync(context);
+        if (user is null) return Results.Unauthorized();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
+
+        SteamSettingsRecord? settings = await database.ReadAsync(db => db.SteamSettings);
+        SteamCmdInstallation? installation = DetectSteamCmdInstallation(settings);
+        return Results.Ok(new
+        {
+            detectedSteamCmdPath = installation?.Path,
+            detectedSteamCmdSource = installation?.Source
+        });
+    }
+
+    private static SteamCmdInstallation? DetectSteamCmdInstallation(SteamSettingsRecord? settings)
+    {
+        string? configured = (settings?.SteamCmdPath ?? "").Trim();
+        if (configured.Length > 0)
+        {
+            try
+            {
+                configured = Path.GetFullPath(BuildServerEnvironment.ExpandHome(configured));
+            }
+            catch
+            {
+                configured = null;
+            }
+        }
+        else
+        {
+            configured = null;
+        }
+
+        return SteamCmdDiscovery.FindExisting(configured);
+    }
+
+    private static async Task<IResult> UpdateSteamSettingsAsync(
+        SteamSettingsRequest request,
+        HttpContext context,
+        AuthService auth,
+        JsonDatabase database,
+        BuildServerOptions options)
+    {
+        CurrentUser? user = await auth.GetUserAsync(context);
+        if (user is null) return Results.Unauthorized();
+        if (!AuthService.CanManage(user)) return ApiDiagnostics.Forbidden(context);
+
+        try
+        {
+            string username = (request.Username ?? "").Trim();
+            string steamCmdPath = (request.SteamCmdPath ?? "").Trim();
+            string? newPassword = string.IsNullOrWhiteSpace(request.Password) ? null : request.Password;
+            if (username.Any(char.IsControl) || steamCmdPath.Any(char.IsControl))
+            {
+                throw new InvalidOperationException("Steam 配置包含非法字符。");
+            }
+
+            SteamSettingsRecord saved = await database.UpdateAsync(db =>
+            {
+                SteamSettingsRecord settings = db.SteamSettings ?? new SteamSettingsRecord { Id = "steam-settings" };
+                settings.Username = username;
+                settings.SteamCmdPath = steamCmdPath;
+                if (newPassword is not null)
+                {
+                    settings.Password = newPassword;
+                }
+                settings.UpdatedAt = DateTimeOffset.Now;
+
+                db.SteamSettings = settings;
+                AuthService.AddAudit(db, user.Id, user.UserName, "steam-settings.update", "settings", "steam-settings",
+                    $"更新全局 Steam 配置 username={settings.Username} steamCmdPath={settings.SteamCmdPath}");
+                return settings;
+            });
+
+            List<BuildConfigRecord> steamConfigs = await database.ReadAsync(db => db.Configs
+                .Where(config => string.Equals(config.BuildPlatform, BuildPlatforms.Steam, StringComparison.OrdinalIgnoreCase))
+                .ToList());
+            SynchronizeSteamConfigFiles(steamConfigs, saved, options);
+
+            SteamCmdInstallation? installation = DetectSteamCmdInstallation(saved);
+            return Results.Ok(new
+            {
+                username = saved.Username,
+                steamCmdPath = saved.SteamCmdPath,
+                hasPassword = !string.IsNullOrWhiteSpace(saved.Password),
+                updatedAt = saved.UpdatedAt,
+                detectedSteamCmdPath = installation?.Path,
+                detectedSteamCmdSource = installation?.Source
+            });
+        }
+        catch (Exception ex) when (IsClientInputError(ex))
+        {
+            return ApiDiagnostics.ClientError(context, ex);
+        }
+    }
+
+    private static void ApplyGlobalSteamSettings(
+        JsonObject json,
+        string buildPlatform,
+        SteamSettingsRecord? steamSettings,
+        bool validateUploadAccount = true)
+    {
+        if (!string.Equals(buildPlatform, BuildPlatforms.Steam, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (steamSettings is not null)
+        {
+            string username = (steamSettings.Username ?? "").Trim();
+            if (username.Length > 0)
+            {
+                json["steamUsername"] = username;
+            }
+
+            json["steamCmdPath"] = (steamSettings.SteamCmdPath ?? "").Trim();
+        }
+
+        // 登录密码由全局 Steam 配置持有，配置文件不再保存密码。
+        if (json["steamPassword"] is not null)
+        {
+            json["steamPassword"] = "";
+        }
+
+        if (!validateUploadAccount)
+        {
+            return;
+        }
+
+        bool uploadEnabled = json["steamUploadEnabled"] is JsonValue uploadValue &&
+                             uploadValue.TryGetValue<bool>(out bool enabled) &&
+                             enabled;
+        if (!uploadEnabled)
+        {
+            return;
+        }
+
+        string effectiveUsername = json["steamUsername"] is JsonValue nameValue &&
+                                   nameValue.TryGetValue<string>(out string? configuredUsername)
+            ? (configuredUsername ?? "").Trim()
+            : "";
+        if (effectiveUsername.Length == 0)
+        {
+            throw new InvalidOperationException("启用 Steam 上传前，请先在左侧「Steam 管理」中填写 Steam 账号。");
+        }
+    }
+
+    private static void SynchronizeSteamConfigFiles(
+        IReadOnlyList<BuildConfigRecord> steamConfigs,
+        SteamSettingsRecord settings,
+        BuildServerOptions options)
+    {
+        foreach (BuildConfigRecord config in steamConfigs)
+        {
+            try
+            {
+                string configPath = ValidatePathUnderAllowedRoots(config.ConfigPath, options.AllowedConfigRoots, "配置文件路径");
+                if (!File.Exists(configPath))
+                {
+                    continue;
+                }
+
+                if (JsonNode.Parse(File.ReadAllText(configPath)) is not JsonObject json)
+                {
+                    continue;
+                }
+
+                ApplyGlobalSteamSettings(json, BuildPlatforms.Steam, settings, validateUploadAccount: false);
+                WriteTextAtomically(configPath, json.ToJsonString(IndentedCamelizeOptions) + Environment.NewLine);
+            }
+            catch
+            {
+                // 单个旧配置文件无法同步时忽略，下次保存配置或打包时会重新应用全局 Steam 配置。
+            }
+        }
     }
 
     private static async Task<IResult> SteamLoginStartAsync(

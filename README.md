@@ -180,19 +180,19 @@ codesign --force --deep --sign - ./AutomationUnityBuildIOS
 
 Steam 上传依赖 `steamcmd` 的登录令牌。AUB 会自动从 Valve 官方 CDN 下载并缓存 `steamcmd`（无需手工安装，`steamCmdPath` 留空即可）；但**每台构建机首次登录**时，Steam 会要求 Steam Guard 验证：邮箱验证码、手机令牌码，或在手机 Steam App 中确认登录。
 
-完成一次登录后，登录令牌保存在本机 `steamcmd/config/config.vdf`，后续自动上传会直接复用登录令牌，不再需要密码或验证码。
+**只需要一个 Steam 账号**：BuildServer 左侧「Steam 管理」维护全局 Steam 账号、密码和 `steamcmd` 路径，所有 Steam 配置共用；配置编辑页只填 App ID / Depot ID 等本配置专属项，保存配置或打包时会自动带入全局账号信息。登录令牌保存在本机 `steamcmd/config/config.vdf`，后续自动上传直接复用，不再需要密码或验证码。
 
-### WebUI 首次登录（发送验证码 → 填码 → 手机确认）
+### WebUI 首次登录（Steam 管理 → 发送验证码 → 填码 → 手机确认）
 
-1. 打开 BuildServer 网页后台，进入配置编辑页，在「Steam 上传（steamcmd）」区块填写 **Steam 账号** 和 **Steam 密码**（SteamCmd 路径可留空，自动下载并缓存）。
-2. 点击区块下方的 **「发送验证码」**，后台会执行 `steamcmd +login <账号> <密码>` 触发 Steam Guard：
+1. 打开 BuildServer 网页后台，进入左侧 **「Steam 管理」** 页面，填写 **Steam 账号**、**Steam 密码**（SteamCmd 路径可留空，自动下载并缓存）并点击 **「保存 Steam 配置」**。该账号为全局配置，所有 Steam 打包配置共用，无需在每个配置里重复填写。
+2. 在同一页面点击 **「发送验证码」**，后台会执行 `steamcmd +login <账号> <密码>` 触发 Steam Guard：
    - **邮箱验证码账号**：Steam 会向该账号邮箱发送验证码；
    - **手机令牌账号**：在输入框填写 Steam 手机令牌码；
    - **手机 App 确认账号**：页面会提示「请在 Steam 手机 App 中确认登录」，在手机上确认后页面会自动轮询到成功状态。
 3. 在 **Steam Guard 验证码** 输入框填入验证码，点击 **「提交验证码」**。页面提示「Steam 登录成功」即完成，登录令牌已缓存到本机 `steamcmd`。
-4. 再正常保存配置即可。首次建议同时勾选 `Preview（只验证不上传）` 先跑一遍构建，验证账号和权限。
+4. 回到「配置管理」编辑 Steam 配置，只需填写 Steam App ID、Steam Depot ID 等配置专属项；首次建议勾选 `Preview（只验证不上传）` 先跑一遍构建验证账号和权限。
 
-> 首次点「发送验证码」会自动下载并初始化 `steamcmd`，可能需要等待数十秒；登录会话 5 分钟内有效，超时后重新点击「发送验证码」即可。密码仅通过环境变量传给登录子进程，不会出现在命令行和日志中。
+> 首次点「发送验证码」会自动下载并初始化 `steamcmd`，可能需要等待数十秒；登录会话 5 分钟内有效，超时后重新点击「发送验证码」即可。密码仅通过环境变量传给登录子进程，不会出现在命令行、日志或打包配置 JSON 中。
 
 ### CLI：`steam-login` 交互登录
 
@@ -215,6 +215,7 @@ Steam 上传依赖 `steamcmd` 的登录令牌。AUB 会自动从 Valve 官方 CD
   - Linux / macOS：`~/.local/share/AutomationUnityBuildIOS/tools/steamcmd`
 - 更换构建机、删除 `steamcmd` 缓存目录或清除凭据后，需要重新做一次首次登录。
 - 自动上传报未登录或找不到缓存令牌时，先按上面的 WebUI 步骤或 `steam-login` 完成首次登录。
+- 「Steam 管理」的全局配置保存在 BuildServer 数据中（随「数据管理」的 Steam 设置类别导出/导入），修改并保存账号后已有 Steam 配置文件会自动同步新的账号与 `steamcmd` 路径。
 - Steam 相关配置字段和 `build-steam.json` 示例见 [docs/usage.md](docs/usage.md#steam-打包)。
 
 ---
